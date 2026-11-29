@@ -1,0 +1,19 @@
+# Production stack, on the server in /opt/utile-space. The host nginx serves
+# utile.space and proxies / to the front and /api/ to the API, so both ports
+# stay on 127.0.0.1 (the server has no firewall).
+name: utile-space
+
+services:
+  front:
+    image: ghcr.io/sonnyad/utile-space-front:main
+    ports:
+      - "127.0.0.1:2000:2000"
+    restart: always
+  api:
+    image: ghcr.io/sonnyad/utile-space-api:main
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - path: ./api.env
+        format: raw
+    restart: always

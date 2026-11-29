@@ -1,26 +1,25 @@
 services:
-  api: 
-      image: ghcr.io/sonnyad/utile-api:main
-      build: utile-api/.
-      ports: 
-        - "3000:3000"
-      env_file: 
-        - ./.env
-      restart: always
-      pull_policy: always
-  bot:
-      build: utile-bot/.
-      env_file:
-        - ./.env
-      environment:
-        - NOSTR_PRIVKEY=$NOSTR_PRIVKEY
-      restart: always
+  api:
+    image: ghcr.io/sonnyad/utile-space-api:main
+    build: apps/api
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: ./.env
+        required: false
+    restart: always
+    pull_policy: always
   front:
-      image: ghcr.io/sonnyad/utile-front:main
-      build: utile-front/.
-      ports: 
-        - "2000:2000"
-      env_file:
-        - ./.env
-      restart: always
-      pull_policy: always
+    image: ghcr.io/sonnyad/utile-space-front:main
+    build:
+      context: apps/front
+      args:
+        # Inlined in the browser bundle at build time
+        VITE_API_URL: ${VITE_API_URL:-https://utile.space/api}
+    ports:
+      - "2000:2000"
+    env_file:
+      - path: ./.env
+        required: false
+    restart: always
+    pull_policy: always

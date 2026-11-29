@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      front: ${{ steps.filter.outputs.front }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            front:
+              - 'apps/front/**'
+              - '.github/workflows/ci.yml'
+            api:
+              - 'apps/api/**'
+              - '.github/workflows/ci.yml'
+
+  front:
+    needs: changes
+    if: needs.changes.outputs.front == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/front
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/front/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Svelte check
+        run: npm run check
+      - name: Unit tests
+        run: npm run test:ci
+      - name: Acceptance tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+          working-directory: apps/api
+          args: --timeout=5m
+      - name: Tests
+        run: go test -short ./...
+
+  publish:
+    needs: [changes, front, api]
+    # Runs when the tests that ran passed, and skipped jobs are fine
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    strategy:
+      matrix:
+        service: [front, api]
+    steps:
+      - name: Skip unchanged service
+        id: gate
+        run: echo "run=${{ (matrix.service == 'front' && needs.front.result == 'success') || (matrix.service == 'api' && needs.api.result == 'success') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.run == 'true'
+      - uses: docker/setup-buildx-action@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: docker/login-action@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        if: steps.gate.outputs.run == 'true'
+        id: meta
+        with:
+          images: ${{ env.REGISTRY }}/sonnyad/utile-space-${{ matrix.service }}
+          tags: |
+            type=raw,value=main
+            type=sha
+      - uses: docker/build-push-action@v7
+        if: steps.gate.outputs.run == 'true'
+        id: push
+        with:
+          context: apps/${{ matrix.service }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - uses: actions/attest-build-provenance@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          subject-name: ${{ env.REGISTRY }}/sonnyad/utile-space-${{ matrix.service }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  deploy:
+    needs: [front, api, publish]
+    if: >-
+      always() && needs.publish.result == 'success' &&
+      (needs.front.result == 'success' || needs.api.result == 'success')
+    runs-on: ubuntu-latest
+    # The production environment asks for Sonny's approval before each deploy.
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Choose services
+        id: services
+        run: |
+          if [ "${{ needs.front.result }}" = success ] && [ "${{ needs.api.result }}" = success ]; then
+            echo "name=all" >> "$GITHUB_OUTPUT"
+          elif [ "${{ needs.front.result }}" = success ]; then
+            echo "name=front" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=api" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy over SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server's authorized_keys forces deploy.sh; this argument only picks the services.
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "root@$DEPLOY_HOST" "${{ steps.services.outputs.name }}"
