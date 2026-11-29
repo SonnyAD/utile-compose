@@ -137,3 +137,39 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/sonnyad/utile-space-${{ matrix.service }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  deploy:
+    needs: [front, api, publish]
+    if: >-
+      always() && needs.publish.result == 'success' &&
+      (needs.front.result == 'success' || needs.api.result == 'success')
+    runs-on: ubuntu-latest
+    # The production environment asks for Sonny's approval before each deploy.
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Choose services
+        id: services
+        run: |
+          if [ "${{ needs.front.result }}" = success ] && [ "${{ needs.api.result }}" = success ]; then
+            echo "name=all" >> "$GITHUB_OUTPUT"
+          elif [ "${{ needs.front.result }}" = success ]; then
+            echo "name=front" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=api" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy over SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The server's authorized_keys forces deploy.sh; this argument only picks the services.
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "root@$DEPLOY_HOST" "${{ steps.services.outputs.name }}"
