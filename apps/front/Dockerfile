@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package*.json .
 RUN npm ci
 COPY . .
+ARG VITE_API_URL=https://utile.space/api
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 RUN npm prune --omit=dev
 
@@ -14,5 +16,4 @@ COPY package.json .
 ENV NODE_ENV=production
 ENV PORT=2000
 ENV HOST=0.0.0.0
-ENV PUBLIC_VERSION=4.0.0
 CMD [ "node", "build" ]
