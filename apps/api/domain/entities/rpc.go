@@ -32,8 +32,8 @@ func (c *Client) EvaluateRPC(command string) error {
 
 	hub := c.Hub
 
-	switch {
-	case subMatch[1] == "commit":
+	switch subMatch[1] {
+	case "commit":
 		spt := strings.Split(subMatch[5], ",")
 		if len(spt) != 2 {
 			return ErrCannotParseCoords
@@ -55,63 +55,63 @@ func (c *Client) EvaluateRPC(command string) error {
 		}
 		hub.PlayerCommit(hub.players[c.PlayerID].CurrentMatchID, c.PlayerID, subMatch[3], index)
 		c.Send <- valueobjects.RPC_ACK.Export()
-	case subMatch[1] == "emoji":
+	case "emoji":
 		err := hub.MessageOpponent(c.PlayerID, hub.players[c.PlayerID].CurrentMatchID, "receive "+subMatch[7])
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 			return errors.Join(ErrCannotReachOpponent, err)
 		}
-	case subMatch[1] == "giveup":
+	case "giveup":
 		hub.EndMatch(c.PlayerID, "gaveup")
-	case subMatch[1] == "hit":
+	case "hit":
 		err := hub.MessageOpponent(c.PlayerID, hub.players[c.PlayerID].CurrentMatchID, command)
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 			return errors.Join(ErrCannotReachOpponent, err)
 		}
 		c.Send <- []byte("turn")
-	case subMatch[1] == "join":
+	case "join":
 		matchID, err := hub.QuickMatch(c.PlayerID)
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 		}
 		hub.players[c.PlayerID].CurrentMatchID = matchID
 		c.Send <- valueobjects.RPC_ACK.Export()
-	case subMatch[1] == "lose":
+	case "lose":
 		hub.EndMatch(c.PlayerID, "lose")
-	case subMatch[1] == "miss":
+	case "miss":
 		err := hub.MessageOpponent(c.PlayerID, hub.players[c.PlayerID].CurrentMatchID, command)
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 			return errors.Join(ErrCannotReachOpponent, err)
 		}
 		c.Send <- []byte("turn")
-	case subMatch[1] == "proof":
+	case "proof":
 		err := hub.MessageOpponent(c.PlayerID, hub.players[c.PlayerID].CurrentMatchID, command)
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 			return errors.Join(ErrCannotReachOpponent, err)
 		}
-	case subMatch[1] == "prove":
+	case "prove":
 		err := hub.MessageOpponent(c.PlayerID, hub.players[c.PlayerID].CurrentMatchID, command)
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 			return errors.Join(ErrCannotReachOpponent, err)
 		}
-	case subMatch[1] == "shoot":
+	case "shoot":
 		err := hub.MessageOpponent(c.PlayerID, hub.players[c.PlayerID].CurrentMatchID, "shot "+subMatch[5])
 		if err != nil {
 			c.Send <- valueobjects.RPC_NACK.Export()
 			return errors.Join(ErrCannotReachOpponent, err)
 		}
-	case subMatch[1] == "signin":
+	case "signin":
 		c.SetPlayerID(subMatch[3])
 		hub.RecordPlayer(c.PlayerID, c)
 		c.Send <- valueobjects.RPC_ACK.Export()
-	case subMatch[1] == "nickname":
+	case "nickname":
 		c.Send <- valueobjects.RPC_ACK.Export()
 		hub.players[c.PlayerID].SetNickname(subMatch[9])
-	case subMatch[1] == "startgame":
+	case "startgame":
 		matchID := hub.NewMatch(c.PlayerID)
 		hub.players[c.PlayerID].CurrentMatchID = matchID
 		c.Send <- valueobjects.RPC_ACK.Export()

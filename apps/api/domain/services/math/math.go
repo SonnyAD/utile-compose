@@ -96,7 +96,7 @@ func ReadNextPage(file string, page int, pageSize int) []byte {
 		return nil
 	}
 
-	var buffer []byte = make([]byte, pageSize)
+	buffer := make([]byte, pageSize)
 
 	_, err = f.Seek(int64(page*len(buffer)), io.SeekStart)
 	if err != nil {
