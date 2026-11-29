@@ -917,7 +917,7 @@
 <Header
 	bind:clientWidth={canvasWidth}
 	title="Battleships"
-	subtitle="Battleships game with zero knowledge proof"
+	subtitle="Battleships game with cryptographic commitments"
 />
 
 <p>&nbsp;</p>

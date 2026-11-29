@@ -6,12 +6,23 @@
 
 	let password = $state('');
 
-	// generate a random password of length 20 with alphanumeric characters and special characters
+	// The 94 printable ASCII characters, from '!' (33) to '~' (126)
+	const CHARSET_SIZE = 94;
+	const LENGTH = 20;
+
+	// Generate a random password of 20 printable characters with the browser's
+	// cryptographic random generator. Bytes of 188 or more are rejected so that
+	// every character has the same chance (256 is not a multiple of 94).
 	const generatePassword = () => {
-		password = '';
-		for (let i = 0; i < 20; i++) {
-			password += String.fromCharCode(Math.floor(Math.random() * 94) + 33);
+		let result = '';
+		while (result.length < LENGTH) {
+			for (const byte of crypto.getRandomValues(new Uint8Array(LENGTH))) {
+				if (byte >= 2 * CHARSET_SIZE) continue;
+				result += String.fromCharCode(33 + (byte % CHARSET_SIZE));
+				if (result.length === LENGTH) break;
+			}
 		}
+		password = result;
 		return password;
 	};
 

@@ -20,7 +20,7 @@
 	 * @param {string} ip
 	 */
 	function openIPDetails(ip) {
-		let win = window.open('https://utile.space/ip/?ip=' + ip, '_blank');
+		let win = window.open('https://ip.alvesdi.as/?ip=' + encodeURIComponent(ip), '_blank');
 		win?.focus();
 	}
 

@@ -37,7 +37,7 @@
 		{
 			link: '/battleships',
 			label: '/battleships',
-			description: 'Battleships game using zero knowledge proof',
+			description: 'Battleships game with cryptographic commitments',
 			title: 'Battleships'
 		},
 		{
@@ -72,7 +72,7 @@
 			title: 'Convert integers to English string'
 		},
 		{
-			link: '/ip/',
+			link: 'https://ip.alvesdi.as',
 			label: '/ip',
 			description: 'Get your IP',
 			title: 'Get your IP',

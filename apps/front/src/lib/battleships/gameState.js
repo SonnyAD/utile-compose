@@ -140,7 +140,9 @@ export const gameState = {
 
 	generateSalt: (/** @type {number} */ x, /** @type {number} */ y) =>
 		update((state) => {
-			state.mySalts[x - 1][y - 1] = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+			// A uniform integer in [0, 2^53), from the browser's cryptographic random generator.
+			const words = crypto.getRandomValues(new Uint32Array(2));
+			state.mySalts[x - 1][y - 1] = (words[0] & 0x1fffff) * 2 ** 32 + words[1];
 			return state;
 		}),
 
