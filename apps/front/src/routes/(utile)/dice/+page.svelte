@@ -2,7 +2,7 @@
 	import Header from '$lib/components/Header.svelte';
 	import Die from '$lib/Die.svelte';
 
-	let customDie = 50;
+	let customDie = $state(50);
 </script>
 
 <Header

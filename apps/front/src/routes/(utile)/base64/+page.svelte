@@ -3,8 +3,8 @@
 	import { notifier } from '$lib/notifications';
 	import { copy } from 'svelte-copy';
 
-	let input = '';
-	let output = '';
+	let input = $state('');
+	let output = $state('');
 
 	// function to decode base64 strings
 	function b64DecodeUnicode() {
@@ -36,11 +36,11 @@
 
 <Header title="Base64" subtitle="Encode/Decode information with base64" />
 
-<textarea bind:value={input} class="w3-block" rows="5" />
+<textarea bind:value={input} class="w3-block" rows="5"></textarea>
 
 <p>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={b64EncodeUnicode}>Encode</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={b64DecodeUnicode}>Decode</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={b64EncodeUnicode}>Encode</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={b64DecodeUnicode}>Decode</button>
 </p>
 
 {#if output}
@@ -48,7 +48,7 @@
 	<blockquote>
 		<p>{output}</p>
 		<p>
-			<button class="w3-button w3-round grey" use:copy={output} on:svelte-copy={() => copied()}>
+			<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
 				Copy
 			</button>
 		</p>

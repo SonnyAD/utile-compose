@@ -4,7 +4,7 @@
 	import { copy } from 'svelte-copy';
 	import { onMount } from 'svelte';
 
-	let output = '';
+	let output = $state('');
 
 	/**
 	 * @type {string[]}
@@ -91,12 +91,12 @@
 />
 
 <p>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={generateLoremIpsum}
-		>Generate</button
-	>
-	<button class="w3-button w3-round grey" use:copy={output} on:svelte-copy={() => copied()}
-		>Copy</button
-	>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateLoremIpsum}>
+		Generate
+	</button>
+	<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
+		Copy
+	</button>
 </p>
 
 {#if output}

@@ -6,9 +6,9 @@
 	import { onMount } from 'svelte';
 
 	/**
-	 * @type {Promise<string>}
+	 * @type {Promise<string> | undefined}
 	 */
-	let output;
+	let output = $state();
 
 	let websocketOutput = '';
 
@@ -17,7 +17,7 @@
 	 */
 	let conn;
 
-	let previousConstant = '';
+	let previousConstant = $state('');
 	let page = 0;
 
 	onMount(() => {
@@ -82,18 +82,18 @@
 	}
 
 	// Lazy-loading logic
-	let y = 0;
-	let innerHeight = 0;
-	let clientHeight = 0;
+	let y = $state(0);
+	let innerHeight = $state(0);
+	let clientHeight = $state(0);
 
-	$: {
+	$effect(() => {
 		if (previousConstant != '') {
 			const scrolledTo = y + innerHeight;
 			const threshold = 30;
 			const hasReachedBottom = clientHeight - threshold <= scrolledTo;
 			if (hasReachedBottom) nextPage();
 		}
-	}
+	});
 
 	const copied = () => {
 		notifier.success('Value copied to clipboard!');
@@ -108,20 +108,20 @@
 />
 
 <p>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={() => (output = compute('pi'))}
-		>Compute &pi; 10K first decimals</button
-	>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={() => (output = compute('tau'))}
-		>Compute &tau; 10K first decimals</button
-	>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => (output = compute('pi'))}>
+		Compute &pi; 10K first decimals
+	</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => (output = compute('tau'))}>
+		Compute &tau; 10K first decimals
+	</button>
 </p>
 <p>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={() => requestPage('pi')}
-		>Lazy load &pi; 1M first decimals</button
-	>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={() => requestPage('tau')}
-		>Lazy load &tau; 1M first decimals</button
-	>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => requestPage('pi')}>
+		Lazy load &pi; 1M first decimals
+	</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => requestPage('tau')}>
+		Lazy load &tau; 1M first decimals
+	</button>
 </p>
 
 <div bind:clientHeight>
@@ -130,9 +130,9 @@
 			{#await output}
 				...
 			{:then data}
-				<button class="w3-button w3-round grey" use:copy={data} on:svelte-copy={() => copied()}>
-					Copy</button
-				>
+				<button class="w3-button w3-round grey" use:copy={{ text: data, onCopy: () => copied() }}>
+					Copy
+				</button>
 				<br /> <br />
 				{data}
 			{:catch error}

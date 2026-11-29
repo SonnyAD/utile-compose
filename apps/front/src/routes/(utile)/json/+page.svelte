@@ -1,12 +1,12 @@
 <script>
 	import Header from '$lib/components/Header.svelte';
-	import JSONTree from 'svelte-json-tree';
+	import JSONTree from '@sveltejs/svelte-json-tree';
 
-	let input = '';
+	let input = $state('');
 	/**
 	 * @type {any}
 	 */
-	let json = undefined;
+	let json = $state(undefined);
 
 	/**
 	 * @param {string} jsonString
@@ -22,16 +22,16 @@
 		}
 	}
 
-	$: {
+	$effect(() => {
 		getTreeView(input);
-	}
+	});
 </script>
 
 <Header title="JSON Tree View" subtitle="Get a tree view of your JSON" />
 
 <div class="w3-row">
 	<div class="w3-col w3-half w3-padding">
-		<textarea bind:value={input} class="w3-block" style="height: 100%" rows="15" />
+		<textarea bind:value={input} class="w3-block" style="height: 100%" rows="15"></textarea>
 	</div>
 
 	<div class="w3-col w3-half w3-padding">

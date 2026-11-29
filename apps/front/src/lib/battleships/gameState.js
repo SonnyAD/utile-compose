@@ -1,4 +1,4 @@
-import { persistent } from '@furudean/svelte-persistent-store';
+import { persistent } from '$lib/persistent';
 import { gridSize, totalHP, shipsCount } from './constants';
 import { DEBUG } from '$lib/Env';
 

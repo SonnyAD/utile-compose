@@ -32,8 +32,9 @@
 		title="GitHub Repository"
 		target="_blank"
 		rel="external noopener"
-		>GitHub repository<sup>&nbsp;<Fa icon={faArrowUpRightFromSquare} /></sup></a
-	>. Join our community of developers and help us build the ultimate toolkit for developers.
+	>
+		GitHub repository<sup>&nbsp;<Fa icon={faArrowUpRightFromSquare} /></sup>
+	</a>. Join our community of developers and help us build the ultimate toolkit for developers.
 </p>
 <h3>Get Involved</h3>
 <p>There are several ways you can get involved with utile.space:</p>

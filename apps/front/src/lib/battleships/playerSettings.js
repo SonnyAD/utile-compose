@@ -1,4 +1,4 @@
-import { persistent } from '@furudean/svelte-persistent-store';
+import { persistent } from '$lib/persistent';
 
 const defaultSettings = { opponentMuted: false };
 

@@ -7,6 +7,13 @@
 	import tippy from 'sveltejs-tippy';
 	import Fa from 'svelte-fa';
 	import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';
+	/**
+	 * @typedef {Object} Props
+	 * @property {import('svelte').Snippet} [children]
+	 */
+
+	/** @type {Props} */
+	let { children } = $props();
 
 	var links = [
 		{
@@ -137,9 +144,10 @@
 		default: '#dddddd' // relates to simply '.show()'
 	};
 
-	let title = 'Home';
-	let description =
-		'Welcome to utile.space the Swiss Army Knife webtool. Click on the links in the menu to discover the tools offered.';
+	let title = $state('Home');
+	let description = $state(
+		'Welcome to utile.space the Swiss Army Knife webtool. Click on the links in the menu to discover the tools offered.'
+	);
 
 	/**
 	 * @param {any} link
@@ -172,8 +180,10 @@
 							class="listitem"
 							href={link.link}
 							title={link.title}
-							on:click={() => updateMeta(link)}>{link.label}</a
+							onclick={() => updateMeta(link)}
 						>
+							{link.label}
+						</a>
 					{:else}
 						└─<a
 							class="listitem"
@@ -181,8 +191,9 @@
 							title={link.title}
 							target="_blank"
 							rel="external noopener"
-							>{link.label}<sup>&nbsp;<Fa icon={faArrowUpRightFromSquare} /></sup></a
 						>
+							{link.label}<sup>&nbsp;<Fa icon={faArrowUpRightFromSquare} /></sup>
+						</a>
 					{/if}
 				</div>
 			{/each}
@@ -190,7 +201,7 @@
 	</aside>
 
 	<article class="w3-threequarter">
-		<slot />
+		{@render children?.()}
 	</article>
 
 	<NotificationDisplay {themes} />

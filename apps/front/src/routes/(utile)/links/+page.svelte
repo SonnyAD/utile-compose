@@ -6,20 +6,20 @@
 	/**
 	 * @type {any[]}
 	 */
-	let links = [];
-	let next = '';
-	let initialLoadDone = false;
+	let links = $state([]);
+	let next = $state('');
+	let initialLoadDone = $state(false);
 
-	let searchTerm = '';
-	let loadingMore = false;
-	let searching = false;
+	let searchTerm = $state('');
+	let loadingMore = $state(false);
+	let searching = $state(false);
 	/**
-	 * @type {HTMLInputElement}
+	 * @type {HTMLInputElement | undefined}
 	 */
-	let inputField;
+	let inputField = $state();
 
 	onMount(async () => {
-		inputField.focus();
+		inputField?.focus();
 
 		const res = await fetch(API_URL + '/links', {
 			method: 'GET',
@@ -93,7 +93,7 @@
 	};
 </script>
 
-<svelte:window on:keydown={onKeyDown} />
+<svelte:window onkeydown={onKeyDown} />
 
 <Header
 	title="Links"
@@ -103,13 +103,19 @@
 <hr />
 
 <div class="w3-container w3-section" role="document">
-	<form class="w3-row" on:submit|preventDefault={onSubmit}>
+	<form
+		class="w3-row"
+		onsubmit={(event) => {
+			event.preventDefault();
+			onSubmit();
+		}}
+	>
 		<div class="w3-col l10 m10 s10" style="padding-right: 4px">
 			<input
 				type="text"
 				bind:value={searchTerm}
 				bind:this={inputField}
-				on:keypress={onKeyPress}
+				onkeypress={onKeyPress}
 				class="w3-input w3-round"
 			/>
 		</div>
@@ -134,16 +140,16 @@
 			{#each links as link}
 				<div class="links-row w3-row w3-padding-small w3-border-bottom w3-hover-border-blue">
 					<div class="w3-col l3 m6 s12">
-						<a href={link.url} title={link.description} target="_blank" rel="noopener"
-							><strong>{link.url.replace(/https?:\/\//, '')}</strong></a
-						>
+						<a href={link.url} title={link.description} target="_blank" rel="noopener">
+							<strong>{link.url.replace(/https?:\/\//, '')}</strong>
+						</a>
 					</div>
 					<div class="w3-col l7 m6 s12"><em>{link.description}</em>&nbsp;</div>
 					<div class="w3-col l2 m12 s12">
 						{#each link.tags as tag}
-							<small class="w3-tag w3-padding-small w3-{tag.color}" style="margin: 0 5px 5px 0;"
-								>{tag.name}</small
-							>
+							<small class="w3-tag w3-padding-small w3-{tag.color}" style="margin: 0 5px 5px 0;">
+								{tag.name}
+							</small>
 						{/each}
 					</div>
 				</div>
@@ -162,7 +168,7 @@
 				<div class="w3-center">...</div>
 			{:else}
 				<div class="w3-center">
-					<button on:click={loadMore} class="w3-btn w3-ripple w3-theme">Load More</button>
+					<button onclick={loadMore} class="w3-btn w3-ripple w3-theme">Load More</button>
 				</div>
 			{/if}
 		{/if}

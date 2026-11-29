@@ -27,27 +27,27 @@
 	/**
 	 * @type {string}
 	 */
-	let domain;
+	let domain = $state('');
 	/**
 	 * @type {string}
 	 */
-	let type;
+	let type = $state('');
 	/**
-	 * @type {any}
+	 * @type {any | undefined}
 	 */
-	let currentDomain;
+	let currentDomain = $state();
 	/**
-	 * @type {any}
+	 * @type {any | undefined}
 	 */
-	let currentType;
+	let currentType = $state();
 	/**
-	 * @type {Promise<any>}
+	 * @type {Promise<any> | undefined}
 	 */
-	let resolution;
+	let resolution = $state();
 	/**
 	 * @type {HTMLInputElement | null}
 	 */
-	let inputField = null;
+	let inputField = $state(null);
 
 	onMount(() => {
 		inputField?.focus();
@@ -95,12 +95,18 @@
 	subtitle="Use this page to resolve various type DNS of records: A, CNAME, MX, TXT, etc."
 />
 
-<form on:submit|preventDefault={resolve} class="w3-container w3-row-padding">
+<form
+	onsubmit={(event) => {
+		event.preventDefault();
+		resolve();
+	}}
+	class="w3-container w3-row-padding"
+>
 	<div class="w3-col m5 l5">
 		<input
 			bind:value={domain}
 			bind:this={inputField}
-			on:keypress={onKeyPress}
+			onkeypress={onKeyPress}
 			type="text"
 			name="domain"
 			placeholder="Domain"
@@ -108,7 +114,7 @@
 		/>
 	</div>
 	<div class="w3-col m5 l4">
-		<select name="type" bind:value={type} on:change={onchange} class="w3-select w3-round">
+		<select name="type" bind:value={type} {onchange} class="w3-select w3-round">
 			<option value="">DNS</option>
 			<option value="aaaa">AAAA</option>
 			<option value="caa">CAA</option>
@@ -121,8 +127,9 @@
 		</select>
 	</div>
 	<div class="w3-col m2 l3">
-		<button disabled={!domain} type="submit" class="w3-button utile-button w3-round">Resolve</button
-		>
+		<button disabled={!domain} type="submit" class="w3-button utile-button w3-round">
+			Resolve
+		</button>
 	</div>
 </form>
 {#if resolution}
@@ -130,13 +137,14 @@
 		<thead>
 			<tr>
 				<th><strong>{currentDomain}</strong></th>
-				<th class="w3-right"
-					><button
+				<th class="w3-right">
+					<button
 						class="w3-button w3-round w3-light-grey"
-						on:click={() => (resolution = roll(currentType, currentDomain))}
-						><Fa icon={faSync} primaryColor="#a02c2c" /></button
-					></th
-				>
+						onclick={() => (resolution = roll(currentType, currentDomain))}
+					>
+						<Fa icon={faSync} primaryColor="#a02c2c" />
+					</button>
+				</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -158,9 +166,10 @@
 								/>
 								<button
 									class="w3-button w3-round"
-									use:copy={address}
-									on:svelte-copy={() => copied()}>Copy</button
+									use:copy={{ text: address, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -171,9 +180,12 @@
 								{host}
 							</td>
 							<td style="text-align: right;">
-								<button class="w3-button w3-round" use:copy={host} on:svelte-copy={() => copied()}
-									>Copy</button
+								<button
+									class="w3-button w3-round"
+									use:copy={{ text: host, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -184,9 +196,12 @@
 								{host}
 							</td>
 							<td style="text-align: right;">
-								<button class="w3-button w3-round" use:copy={host} on:svelte-copy={() => copied()}
-									>Copy</button
+								<button
+									class="w3-button w3-round"
+									use:copy={{ text: host, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -200,9 +215,10 @@
 							<td style="text-align: right;">
 								<button
 									class="w3-button w3-round"
-									use:copy={record.host}
-									on:svelte-copy={() => copied()}>Copy</button
+									use:copy={{ text: record.host, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -217,9 +233,10 @@
 							<td style="text-align: right;">
 								<button
 									class="w3-button w3-round"
-									use:copy={record.value}
-									on:svelte-copy={() => copied()}>Copy</button
+									use:copy={{ text: record.value, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -230,9 +247,12 @@
 								{value}
 							</td>
 							<td style="text-align: right;">
-								<button class="w3-button w3-round" use:copy={value} on:svelte-copy={() => copied()}
-									>Copy</button
+								<button
+									class="w3-button w3-round"
+									use:copy={{ text: value, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -243,9 +263,12 @@
 								{domain}
 							</td>
 							<td style="text-align: right;">
-								<button class="w3-button w3-round" use:copy={domain} on:svelte-copy={() => copied()}
-									>Copy</button
+								<button
+									class="w3-button w3-round"
+									use:copy={{ text: domain, onCopy: () => copied() }}
 								>
+									Copy
+								</button>
 							</td>
 						</tr>
 					{/each}
@@ -257,9 +280,10 @@
 						<td style="text-align: right;">
 							<button
 								class="w3-button w3-round"
-								use:copy={data.resolution.value}
-								on:svelte-copy={() => copied()}>Copy</button
+								use:copy={{ text: data.resolution.value, onCopy: () => copied() }}
 							>
+								Copy
+							</button>
 						</td>
 					</tr>
 				{:else if data.type == 'dmarc'}
@@ -270,9 +294,10 @@
 						<td style="text-align: right;">
 							<button
 								class="w3-button w3-round"
-								use:copy={data.resolution.value}
-								on:svelte-copy={() => copied()}>Copy</button
+								use:copy={{ text: data.resolution.value, onCopy: () => copied() }}
 							>
+								Copy
+							</button>
 						</td>
 					</tr>
 				{:else}

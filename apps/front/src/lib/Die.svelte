@@ -17,11 +17,11 @@
 		return result;
 	}
 
-	export let faces;
+	let { faces } = $props();
 	/**
-	 * @type {Promise<string>}
+	 * @type {Promise<string> | undefined}
 	 */
-	let die;
+	let die = $state();
 </script>
 
 <div class="w3-col w3-third w3-center">
@@ -39,9 +39,9 @@
 </div>
 
 <div class="w3-col w3-third w3-center">
-	<button class="w3-btn w3-ripple w3-theme w3-round" on:click={() => (die = roll(faces))}
-		>Roll</button
-	>
+	<button class="w3-btn w3-ripple w3-theme w3-round" onclick={() => (die = roll(faces))}>
+		Roll
+	</button>
 </div>
 
 <style>

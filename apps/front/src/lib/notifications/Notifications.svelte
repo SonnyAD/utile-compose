@@ -3,21 +3,30 @@
 
 	import { toaster } from './toaster.js';
 
-	export let themes = {
-		danger: '#bb2124',
-		success: '#22bb33',
-		warning: '#f0ad4e',
-		info: '#5bc0de',
-		default: '#aaaaaa'
-	};
+	/**
+	 * @typedef {Object} Props
+	 * @property {any} [themes]
+	 * @property {number} [timeout]
+	 * @property {string} [sessionKey]
+	 */
 
-	export let timeout = 3000;
-	export let sessionKey = 'byk-toasts';
+	/** @type {Props} */
+	let {
+		themes = {
+			danger: '#bb2124',
+			success: '#22bb33',
+			warning: '#f0ad4e',
+			info: '#5bc0de',
+			default: '#aaaaaa'
+		},
+		timeout = 3000,
+		sessionKey = 'byk-toasts'
+	} = $props();
 
 	/**
 	 * @type {any[]}
 	 */
-	let toasts = [];
+	let toasts = $state([]);
 
 	/**
 	 * @param {HTMLLIElement} _node
@@ -90,11 +99,11 @@
 	}
 </script>
 
-<ul class="toasts" use:toaster={sessionKey} on:notify={createToast}>
+<ul class="toasts" use:toaster={sessionKey} onnotify={createToast}>
 	{#each toasts as toast (toast.id)}
 		<li class="toast" style="background: {toast.background};" out:animateOut|global>
 			{#if toast.persist}
-				<button class="close" on:click={() => purge(toast.id)}> ✕ </button>
+				<button class="close" onclick={() => purge(toast.id)}> ✕ </button>
 			{/if}
 			<div class="content">
 				{toast.message}
@@ -102,8 +111,8 @@
 			<div
 				class="progress"
 				style="animation-duration: {toast.timeout}ms;"
-				on:animationend={() => maybePurge(toast)}
-			/>
+				onanimationend={() => maybePurge(toast)}
+			></div>
 		</li>
 	{/each}
 </ul>

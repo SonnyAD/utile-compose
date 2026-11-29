@@ -4,7 +4,7 @@
 	import { notifier } from '$lib/notifications';
 	import { copy } from 'svelte-copy';
 
-	let password = '';
+	let password = $state('');
 
 	// generate a random password of length 20 with alphanumeric characters and special characters
 	const generatePassword = () => {
@@ -36,12 +36,11 @@
 {/if}
 
 <p>
-	<button class="w3-button w3-round grey" use:copy={password} on:svelte-copy={() => copied()}
-		>Copy</button
-	>
+	<button class="w3-button w3-round grey" use:copy={{ text: password, onCopy: () => copied() }}>
+		Copy
+	</button>
 
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={generatePassword}>Generate</button
-	>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generatePassword}>Generate</button>
 </p>
 
 <style>

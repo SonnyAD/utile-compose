@@ -1,11 +1,11 @@
 <script>
 	import Header from '$lib/components/Header.svelte';
 
-	let input = '';
+	let input = $state('');
 	/**
-	 * @type {string}
+	 * @type {string | undefined}
 	 */
-	let output;
+	let output = $state();
 
 	// function to convert JSON to CSV and keeping the labels
 	/**
@@ -34,14 +34,14 @@
 		return str;
 	}
 
-	$: {
+	$effect(() => {
 		try {
 			let result = jsonToCSVWithLabels(input);
 			output = result;
 		} catch {
 			// Do nothing
 		}
-	}
+	});
 </script>
 
 <Header title="JSON 2 CSV" subtitle="Convert a JSON array into CSV" />
@@ -49,7 +49,8 @@
 <div class="w3-row">
 	<div class="w3-col w3-half w3-padding">
 		<label for="input">JSON</label>
-		<textarea id="input" bind:value={input} class="w3-block" style="height: 100%" rows="15" />
+		<textarea id="input" bind:value={input} class="w3-block" style="height: 100%" rows="15"
+		></textarea>
 	</div>
 
 	<div class="w3-col w3-half w3-padding">
@@ -60,8 +61,7 @@
 			class="w3-block"
 			style="height: 100%"
 			rows="15"
-			readonly
-		/>
+			readonly></textarea>
 	</div>
 </div>
 

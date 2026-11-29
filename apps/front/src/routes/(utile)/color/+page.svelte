@@ -5,16 +5,11 @@
 
 	import ColorPicker, { A11yVariant } from 'svelte-awesome-color-picker';
 
+	// The library's own A11yVariant does not match its Components type (v4.1.3), so we widen it.
+	const a11yComponents = /** @type {any} */ (A11yVariant);
+
 	// default theme color
-	let hex = '#c83737';
-	/**
-	 * @type {any}
-	 */
-	let rgb;
-	/**
-	 * @type {any}
-	 */
-	let hsv;
+	let hex = $state('#c83737');
 
 	const copied = () => {
 		notifier.success('String copied to clipboard!');
@@ -24,10 +19,8 @@
 <Header title="Color Picker" subtitle="Pick a color and accessibility evalutation" />
 
 <ColorPicker
-	components={A11yVariant}
+	components={a11yComponents}
 	bind:hex
-	bind:rgb
-	bind:hsv
 	isAlpha
 	a11yColors={[
 		{ textHex: '#FFF', reverse: true, placeholder: 'background' },
@@ -39,9 +32,9 @@
 />
 
 <p>
-	<button class="w3-button w3-round grey" use:copy={hex} on:svelte-copy={() => copied()}
-		>Copy Hex</button
-	>
+	<button class="w3-button w3-round grey" use:copy={{ text: hex, onCopy: () => copied() }}>
+		Copy Hex
+	</button>
 </p>
 
 <style>

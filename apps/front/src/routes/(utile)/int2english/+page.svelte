@@ -3,8 +3,8 @@
 	import { notifier } from '$lib/notifications';
 	import { copy } from 'svelte-copy';
 
-	let input = '';
-	let output = '';
+	let input = $state('');
+	let output = $state('');
 
 	// function to decode base64 strings
 	function int2english() {
@@ -98,7 +98,12 @@
 
 <Header title="Int2English" subtitle="Convert integers to English string" />
 
-<form on:submit|preventDefault={int2english}>
+<form
+	onsubmit={(event) => {
+		event.preventDefault();
+		int2english();
+	}}
+>
 	<input
 		type="number"
 		max={Number.MAX_SAFE_INTEGER}
@@ -116,9 +121,9 @@
 	<blockquote>
 		<p>{output}</p>
 		<p>
-			<button class="w3-button w3-round grey" use:copy={output} on:svelte-copy={() => copied()}
-				>Copy</button
-			>
+			<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
+				Copy
+			</button>
 		</p>
 	</blockquote>
 {:else}

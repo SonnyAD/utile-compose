@@ -3,8 +3,8 @@
 	import { notifier } from '$lib/notifications';
 	import { copy } from 'svelte-copy';
 
-	let input = '';
-	let output = '';
+	let input = $state('');
+	let output = $state('');
 
 	// function to convert timestamp to date
 	function convertTimestamp() {
@@ -51,13 +51,13 @@
 
 <Header title="Timestamp" subtitle="Convert timestamp to date and vice-versa" />
 
-<textarea bind:value={input} class="w3-block" rows="5" />
+<textarea bind:value={input} class="w3-block" rows="5"></textarea>
 
 <p>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={convertTimestamp}>To Date</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={convertDateToTimestamp}
-		>To Timestamp</button
-	>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={convertTimestamp}>To Date</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={convertDateToTimestamp}>
+		To Timestamp
+	</button>
 </p>
 
 {#if output}
@@ -65,9 +65,9 @@
 	<blockquote>
 		<p>{output}</p>
 		<p>
-			<button class="w3-button w3-round grey" use:copy={output} on:svelte-copy={() => copied()}
-				>Copy</button
-			>
+			<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
+				Copy
+			</button>
 		</p>
 	</blockquote>
 {:else}

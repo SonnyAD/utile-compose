@@ -1,9 +1,15 @@
 <script>
 	import { createEventDispatcher } from 'svelte';
-	let active = false;
-	export let text = '';
-	export let toggle;
-	export let sendDispatch;
+	let active = $state(false);
+	/**
+	 * @typedef {Object} Props
+	 * @property {string} [text]
+	 * @property {any} toggle
+	 * @property {any} sendDispatch
+	 */
+
+	/** @type {Props} */
+	let { text = '', toggle, sendDispatch } = $props();
 
 	const dispatch = createEventDispatcher();
 
@@ -23,17 +29,21 @@
 	<button
 		class:active
 		class="w3-button w3-round"
-		on:click={() => {
+		onclick={() => {
 			handleToggle();
-		}}>{text}</button
+		}}
 	>
+		{text}
+	</button>
 {:else}
 	<button
 		class="w3-button w3-round"
-		on:click={() => {
+		onclick={() => {
 			handleDispatch({ sendDispatch });
-		}}>{text}</button
+		}}
 	>
+		{text}
+	</button>
 {/if}
 
 <style>

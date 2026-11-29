@@ -5,7 +5,7 @@
 	import { copy } from 'svelte-copy';
 	import { v1 as uuidv1, v4 as uuidv4, v7 as uuidv7 } from 'uuid';
 
-	let output = '';
+	let output = $state('');
 
 	function generateUUIDv1() {
 		output = uuidv1();
@@ -34,18 +34,18 @@
 />
 
 <p>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={generateUUIDv1}
-		>Generate v1</button
-	>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={generateUUIDv4}
-		>Generate v4</button
-	>
-	<button class="w3-button w3-ripple w3-theme w3-round" on:click={generateUUIDv7}
-		>Generate v7</button
-	>
-	<button class="w3-button w3-round grey" use:copy={output} on:svelte-copy={() => copied()}>
-		Copy</button
-	>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateUUIDv1}>
+		Generate v1
+	</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateUUIDv4}>
+		Generate v4
+	</button>
+	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateUUIDv7}>
+		Generate v7
+	</button>
+	<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
+		Copy
+	</button>
 </p>
 
 {#if output}

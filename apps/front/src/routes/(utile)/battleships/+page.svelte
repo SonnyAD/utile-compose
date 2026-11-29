@@ -16,7 +16,7 @@
 	/**
 	 * @type {number}
 	 */
-	let canvasWidth;
+	let canvasWidth = $state(0);
 
 	/**
 	 * @type {any}
@@ -44,15 +44,15 @@
 	let opponentGridCursor;
 
 	/**
-	 * @type {Promise<any>}
+	 * @type {Promise<any> | undefined}
 	 */
-	let stats;
+	let stats = $state();
 
 	/**
 	 * @type {WebSocket}
 	 */
 	let websocket;
-	let connected = false;
+	let connected = $state(false);
 
 	/**
 	 * @param {{ left?: number; top?: number; set?: (arg0: string, arg1: boolean) => void; selectable?: boolean; evented?: boolean; _setOriginToCenter?: () => void; animate?: any; angle?: any; }} obj
@@ -315,16 +315,12 @@
 		stats = getStats();
 	});
 
-	/**
-	 * @type {string | number | NodeJS.Timeout | undefined}
-	 */
-	let clear;
-	$: {
-		clearInterval(clear);
-		clear = setInterval(() => {
+	$effect(() => {
+		const statsInterval = setInterval(() => {
 			stats = getStats();
 		}, 5000);
-	}
+		return () => clearInterval(statsInterval);
+	});
 
 	async function signIn() {
 		websocket.send('signin ' + getPlayerId());
@@ -385,7 +381,7 @@
 				gameState.opponentJoin();
 			} else if (command == 'youjoined') {
 				notifier.danger('You joined a mighty opponent!', 5000);
-				gameState.joinMatch();
+				gameState.joinMatch(null);
 			} else if (command == 'turn') {
 				if (DEBUG) console.log('YOUR TURN!!');
 				gameState.newTurn();
@@ -940,8 +936,8 @@
 			<button class="w3-button w3-mobile w3-khaki">🔍 Stats</button>
 			<div class="w3-dropdown-content w3-dark-yellow">
 				<p style="padding: 0 1rem;">
-					<small
-						><em>
+					<small>
+						<em>
 							{#await stats}
 								Online Players: ...
 							{:then data}
@@ -949,12 +945,12 @@
 							{:catch}
 								Online Players: ...
 							{/await}
-						</em></small
-					>
+						</em>
+					</small>
 				</p>
 				<p style="padding: 0 1rem;">
-					<small
-						><em>
+					<small>
+						<em>
 							{#await stats}
 								Pending Matches: ...
 							{:then data}
@@ -962,12 +958,12 @@
 							{:catch}
 								Pending Matches: ...
 							{/await}
-						</em></small
-					>
+						</em>
+					</small>
 				</p>
 				<p style="padding: 0 1rem;">
-					<small
-						><em>
+					<small>
+						<em>
 							{#await stats}
 								Ongoing Matches: ...
 							{:then data}
@@ -975,12 +971,12 @@
 							{:catch}
 								Ongoing Matches: ...
 							{/await}
-						</em></small
-					>
+						</em>
+					</small>
 				</p>
 				<p style="padding: 0 1rem;">
-					<small
-						><em>
+					<small>
+						<em>
 							{#await stats}
 								Finished Matches: ...
 							{:then data}
@@ -988,12 +984,12 @@
 							{:catch}
 								Finished Matches: ...
 							{/await}
-						</em></small
-					>
+						</em>
+					</small>
 				</p>
 				<p style="padding: 0 1rem;">
-					<small
-						><em>
+					<small>
+						<em>
 							{#await stats}
 								Total Matches: ...
 							{:then data}
@@ -1001,23 +997,23 @@
 							{:catch}
 								Total Matches: ...
 							{/await}
-						</em></small
-					>
+						</em>
+					</small>
 				</p>
 			</div>
 		</div>
 
 		{#if $gameState.gameState == GameState.Pending || $gameState.gameState == GameState.Over}
-			<button class="w3-bar-item w3-button w3-mobile w3-green" on:click={startNewGame}
-				>🎮 Start New Game</button
-			>
-			<button class="w3-bar-item w3-button w3-mobile w3-green-alt" on:click={joinGame}
-				>🚪 Join Game</button
-			>
+			<button class="w3-bar-item w3-button w3-mobile w3-green" onclick={startNewGame}>
+				🎮 Start New Game
+			</button>
+			<button class="w3-bar-item w3-button w3-mobile w3-green-alt" onclick={joinGame}>
+				🚪 Join Game
+			</button>
 		{/if}
 
 		{#if $gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-			<button class="w3-bar-item w3-button w3-mobile w3-theme" on:click={giveUp}>🏳️ Give Up</button>
+			<button class="w3-bar-item w3-button w3-mobile w3-theme" onclick={giveUp}>🏳️ Give Up</button>
 		{/if}
 
 		{#if $gameState.gameState == GameState.InGame}
@@ -1053,30 +1049,31 @@
 			{#if ($gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned) && $gameState.opponentJoined}
 				<button
 					class="w3-bar-item w3-button w3-mobile w3-green w3-right"
-					on:click={() => settings.muteOpponent(!$settings.opponentMuted)}
-					>{#if $settings.opponentMuted}🔊 Unm{:else}🤐 M{/if}ute Opponent</button
+					onclick={() => settings.muteOpponent(!$settings.opponentMuted)}
 				>
+					{#if $settings.opponentMuted}🔊 Unm{:else}🤐 M{/if}ute Opponent
+				</button>
 				<div class="w3-dropdown-hover w3-mobile w3-right" style="margin: auto 0;">
 					<button class="w3-button w3-mobile w3-yellow">😀 Send Emoji</button>
 					<div class="w3-dropdown-content w3-dark-yellow">
-						<button on:click={() => sendEmoji(0)} class="w3-bar-item w3-button w3-mobile w3-center"
-							>😜</button
-						>
-						<button on:click={() => sendEmoji(1)} class="w3-bar-item w3-button w3-mobile w3-center"
-							>🫡</button
-						>
-						<button on:click={() => sendEmoji(2)} class="w3-bar-item w3-button w3-mobile w3-center"
-							>😵</button
-						>
-						<button on:click={() => sendEmoji(3)} class="w3-bar-item w3-button w3-mobile w3-center"
-							>🤯</button
-						>
-						<button on:click={() => sendEmoji(4)} class="w3-bar-item w3-button w3-mobile w3-center"
-							>🫣</button
-						>
-						<button on:click={() => sendEmoji(5)} class="w3-bar-item w3-button w3-mobile w3-center"
-							>🛟</button
-						>
+						<button onclick={() => sendEmoji(0)} class="w3-bar-item w3-button w3-mobile w3-center">
+							😜
+						</button>
+						<button onclick={() => sendEmoji(1)} class="w3-bar-item w3-button w3-mobile w3-center">
+							🫡
+						</button>
+						<button onclick={() => sendEmoji(2)} class="w3-bar-item w3-button w3-mobile w3-center">
+							😵
+						</button>
+						<button onclick={() => sendEmoji(3)} class="w3-bar-item w3-button w3-mobile w3-center">
+							🤯
+						</button>
+						<button onclick={() => sendEmoji(4)} class="w3-bar-item w3-button w3-mobile w3-center">
+							🫣
+						</button>
+						<button onclick={() => sendEmoji(5)} class="w3-bar-item w3-button w3-mobile w3-center">
+							🛟
+						</button>
 					</div>
 				</div>
 			{/if}
@@ -1087,18 +1084,20 @@
 		<div class="w3-bar w3-dark-grey">
 			<span class="w3-bar-item w3-mobile"><strong>My board</strong></span>
 			{#if $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-				<button class="w3-bar-item w3-button w3-mobile w3-blue w3-right" on:click={resetPositions}
-					>↩️ Reset Positions</button
-				>
+				<button class="w3-bar-item w3-button w3-mobile w3-blue w3-right" onclick={resetPositions}>
+					↩️ Reset Positions
+				</button>
 				{#if $gameState.gameState == GameState.Positioned && $gameState.opponentJoined}
 					<button
 						class="w3-bar-item w3-button w3-mobile w3-red-light w3-right"
-						on:click={lockPositions}>🔒 Lock Positions</button
+						onclick={lockPositions}
 					>
+						🔒 Lock Positions
+					</button>
 				{:else}
-					<button class="w3-bar-item w3-button w3-mobile w3-red-light w3-disabled w3-right"
-						>🔒 Lock Positions</button
-					>
+					<button class="w3-bar-item w3-button w3-mobile w3-red-light w3-disabled w3-right">
+						🔒 Lock Positions
+					</button>
 				{/if}
 			{/if}
 		</div>

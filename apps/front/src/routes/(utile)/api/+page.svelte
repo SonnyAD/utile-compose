@@ -7,9 +7,8 @@
 <Header title="utile.space API Usage License" subtitle="Free Usage with Rate Limitation" />
 
 <p>
-	Permission is hereby granted, free of charge, to any person using the API available at <br /><code
-		>https://utile.space/api/</code
-	> (the "API"), subject to the following conditions:
+	Permission is hereby granted, free of charge, to any person using the API available at <br
+	/><code>https://utile.space/api/</code> (the "API"), subject to the following conditions:
 </p>
 <ol>
 	<li>
@@ -28,8 +27,9 @@
 			title="API Documentation"
 			target="_blank"
 			rel="external noopener"
-			>https://utile.space/api/docs/<sup>&nbsp;<Fa icon={faArrowUpRightFromSquare} /></sup></a
-		>.
+		>
+			https://utile.space/api/docs/<sup>&nbsp;<Fa icon={faArrowUpRightFromSquare} /></sup>
+		</a>.
 	</li>
 	<li>
 		<strong>Disclaimer of Warranties</strong>: The API is provided "as is", without warranty of any
