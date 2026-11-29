@@ -1,6 +1,6 @@
 services:
   api:
-    image: ghcr.io/sonnyad/utile-api:main
+    image: ghcr.io/sonnyad/utile-space-api:main
     build: apps/api
     ports:
       - "3000:3000"
@@ -10,7 +10,7 @@ services:
     restart: always
     pull_policy: always
   front:
-    image: ghcr.io/sonnyad/utile-front:main
+    image: ghcr.io/sonnyad/utile-space-front:main
     build:
       context: apps/front
       args:
