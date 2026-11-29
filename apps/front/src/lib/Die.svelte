@@ -1,6 +1,6 @@
 <script>
-	import { notifier } from '$lib/notifications';
-	import { API_URL } from '$lib/Env.js';
+	import { notifier } from '#lib/notifications/index.js';
+	import { API_URL } from '#lib/Env.js';
 
 	async function roll(/** @type {string} */ faces) {
 		const res = await fetch(API_URL + '/d' + faces, {

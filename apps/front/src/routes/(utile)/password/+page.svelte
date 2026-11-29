@@ -1,7 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
-	import Header from '$lib/components/Header.svelte';
-	import { notifier } from '$lib/notifications';
+	import Header from '#lib/components/Header.svelte';
+	import { notifier } from '#lib/notifications/index.js';
 	import { copy } from 'svelte-copy';
 
 	let password = $state('');

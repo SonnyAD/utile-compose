@@ -1,6 +1,6 @@
 <script>
-	import { API_URL } from '$lib/Env';
-	import Header from '$lib/components/Header.svelte';
+	import { API_URL } from '#lib/Env.js';
+	import Header from '#lib/components/Header.svelte';
 	import { onMount } from 'svelte';
 
 	/**

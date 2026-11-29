@@ -1,6 +1,6 @@
-import { persistent } from '$lib/persistent';
+import { persistent } from '#lib/persistent.js';
 import { gridSize, totalHP, shipsCount } from './constants';
-import { DEBUG } from '$lib/Env';
+import { DEBUG } from '#lib/Env.js';
 
 export const GameState = {
 	Pending: 'Pending',

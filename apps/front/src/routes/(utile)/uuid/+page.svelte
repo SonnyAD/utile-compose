@@ -1,6 +1,6 @@
 <script>
-	import Header from '$lib/components/Header.svelte';
-	import { notifier } from '$lib/notifications';
+	import Header from '#lib/components/Header.svelte';
+	import { notifier } from '#lib/notifications/index.js';
 	import { onMount } from 'svelte';
 	import { copy } from 'svelte-copy';
 	import { v1 as uuidv1, v4 as uuidv4, v7 as uuidv7 } from 'uuid';

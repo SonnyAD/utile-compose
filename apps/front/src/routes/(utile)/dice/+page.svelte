@@ -1,6 +1,6 @@
 <script>
-	import Header from '$lib/components/Header.svelte';
-	import Die from '$lib/Die.svelte';
+	import Header from '#lib/components/Header.svelte';
+	import Die from '#lib/Die.svelte';
 
 	let customDie = $state(50);
 </script>

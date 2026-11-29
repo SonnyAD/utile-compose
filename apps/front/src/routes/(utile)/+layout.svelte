@@ -3,7 +3,7 @@
 
 	import '../../app.css';
 
-	import { NotificationDisplay } from '$lib/notifications';
+	import { NotificationDisplay } from '#lib/notifications/index.js';
 	import tippy from 'sveltejs-tippy';
 	import Fa from 'svelte-fa';
 	import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons';

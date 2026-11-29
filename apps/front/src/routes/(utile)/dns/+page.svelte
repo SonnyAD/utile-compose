@@ -1,8 +1,8 @@
 <script>
-	import { notifier } from '$lib/notifications';
-	import { API_URL } from '$lib/Env.js';
-	import Button from '$lib/Button.svelte';
-	import Header from '$lib/components/Header.svelte';
+	import { notifier } from '#lib/notifications/index.js';
+	import { API_URL } from '#lib/Env.js';
+	import Button from '#lib/Button.svelte';
+	import Header from '#lib/components/Header.svelte';
 
 	import { copy } from 'svelte-copy';
 	import Fa from 'svelte-fa';

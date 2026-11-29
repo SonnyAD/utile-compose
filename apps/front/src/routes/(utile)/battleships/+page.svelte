@@ -1,16 +1,16 @@
 <script>
-	import Header from '$lib/components/Header.svelte';
+	import Header from '#lib/components/Header.svelte';
 	import { Moon } from 'svelte-loading-spinners';
-	import { gridSize, cellSize } from '$lib/battleships/constants';
-	import { API_URL, DEBUG } from '$lib/Env';
-	import { startWebsocket } from '$lib/battleships/websocket';
-	import { getPlayerId } from '$lib/battleships/playerId';
-	import { settings } from '$lib/battleships/playerSettings';
-	import { gameState, GameState } from '$lib/battleships/gameState';
-	import { generateCommitment } from '$lib/sha256';
-	import { clamp } from '$lib/mathutils';
+	import { gridSize, cellSize } from '#lib/battleships/constants.js';
+	import { API_URL, DEBUG } from '#lib/Env.js';
+	import { startWebsocket } from '#lib/battleships/websocket.js';
+	import { getPlayerId } from '#lib/battleships/playerId.js';
+	import { settings } from '#lib/battleships/playerSettings.js';
+	import { gameState, GameState } from '#lib/battleships/gameState.js';
+	import { generateCommitment } from '#lib/sha256.js';
+	import { clamp } from '#lib/mathutils.js';
 	import { onMount } from 'svelte';
-	import { notifier } from '$lib/notifications';
+	import { notifier } from '#lib/notifications/index.js';
 	import { fabric } from 'fabric';
 
 	/**

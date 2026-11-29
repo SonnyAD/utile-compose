@@ -1,4 +1,4 @@
-import { persistent } from '$lib/persistent';
+import { persistent } from '#lib/persistent.js';
 
 const defaultSettings = { opponentMuted: false };
 
