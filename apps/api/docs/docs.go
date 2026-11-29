@@ -22,6 +22,23 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/battleships/stats": {
+            "get": {
+                "description": "To get stats on multiplayer state of the battleships game",
+                "tags": [
+                    "battleships"
+                ],
+                "summary": "BattleshipsStats to get stats on the multiplayer state of the game",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.StatsResult"
+                        }
+                    }
+                }
+            }
+        },
         "/dns/aaaa/{domain}": {
             "get": {
                 "description": "Resolves AAAA records (IPv6) of a given domain name",
@@ -397,23 +414,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/api.BigNumberResult"
-                        }
-                    }
-                }
-            }
-        },
-        "/math/stats": {
-            "get": {
-                "description": "To get stats on multiplayer state of the battleships game",
-                "tags": [
-                    "battleships"
-                ],
-                "summary": "BattleshipsStats to get stats on the multiplayer state of the game",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/api.StatsResult"
                         }
                     }
                 }

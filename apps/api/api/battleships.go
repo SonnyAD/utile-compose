@@ -71,8 +71,8 @@ func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 // @Summary		BattleshipsStats to get stats on the multiplayer state of the game
 // @Description	To get stats on multiplayer state of the battleships game
 // @Tags			battleships
-// @Success		200 {object}	StatsResult
-// @Router			/math/stats [get]
+// @Success		200	{object}	StatsResult
+// @Router			/battleships/stats [get]
 func BattleshipsStats(w http.ResponseWriter, r *http.Request) {
 	var stats StatsResult
 	hub := getHub(context.Background())

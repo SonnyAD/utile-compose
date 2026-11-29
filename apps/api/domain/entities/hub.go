@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 	"utile.space/api/domain/valueobjects"
-	"utile.space/api/utils"
 )
 
 // Hub maintains the set of active clients/matches and broadcasts messages to the clients.
@@ -102,36 +101,6 @@ func (h *Hub) NewMatch(player1 string) string {
 	h.matches[matchID] = match
 
 	return matchID
-}
-
-func (h *Hub) NewPrivateMatch(player1 string) (string, string) {
-	matchID := uuid.NewString()
-	password := utils.GenerateRandomString(4)
-
-	match := NewPrivatePendingMatch(player1, password)
-
-	h.matches[matchID] = match
-
-	return matchID, password
-}
-
-func (h *Hub) JoinPrivateMatch(player string, password string) (string, error) {
-	found := false
-	var matchIDFound string
-	for matchID, match := range h.matches {
-		if match.password == password {
-			match.players = append(match.players, NewMatchedPlayer(player))
-			matchIDFound = matchID
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		return "", errors.New("match not found")
-	}
-
-	return matchIDFound, nil
 }
 
 func (h *Hub) JoinMatch(matchID string, player2 string) {

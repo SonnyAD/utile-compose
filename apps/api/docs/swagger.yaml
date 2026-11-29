@@ -78,6 +78,17 @@ info:
   title: utile.space Open API
   version: "1.0"
 paths:
+  /battleships/stats:
+    get:
+      description: To get stats on multiplayer state of the battleships game
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.StatsResult'
+      summary: BattleshipsStats to get stats on the multiplayer state of the game
+      tags:
+      - battleships
   /d{dice}:
     get:
       description: Endpoint to roll a dice of the given number of faces
@@ -339,17 +350,6 @@ paths:
       summary: Pi Value
       tags:
       - math
-  /math/stats:
-    get:
-      description: To get stats on multiplayer state of the battleships game
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/api.StatsResult'
-      summary: BattleshipsStats to get stats on the multiplayer state of the game
-      tags:
-      - battleships
   /math/tau:
     get:
       description: Calculate Tau value up to 10K decimals
