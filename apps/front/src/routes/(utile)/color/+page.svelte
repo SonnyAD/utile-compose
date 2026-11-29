@@ -23,8 +23,8 @@
 	bind:hex
 	isAlpha
 	a11yColors={[
-		{ textHex: '#FFF', reverse: true, placeholder: 'background' },
-		{ textHex: '#FFF', bgHex: '#FF0000', reverse: true, placeholder: 'background' },
+		{ textHex: '#FFF', reverse: true, placeholder: 'white text' },
+		{ textHex: '#000', reverse: true, placeholder: 'black text' },
 		{ bgHex: '#FFF', placeholder: 'title', size: 'large' },
 		{ bgHex: '#7F7F7F', placeholder: 'button' }
 	]}
