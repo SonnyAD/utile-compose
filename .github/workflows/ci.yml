@@ -23,6 +23,7 @@ jobs:
     outputs:
       front: ${{ steps.filter.outputs.front }}
       api: ${{ steps.filter.outputs.api }}
+      ci: ${{ steps.filter.outputs.ci }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -31,14 +32,15 @@ jobs:
           filters: |
             front:
               - 'apps/front/**'
-              - '.github/workflows/ci.yml'
             api:
               - 'apps/api/**'
+            ci:
               - '.github/workflows/ci.yml'
 
   front:
     needs: changes
-    if: needs.changes.outputs.front == 'true' || github.event_name == 'workflow_dispatch'
+    # A change to this workflow tests both apps, but only app changes are published and deployed.
+    if: needs.changes.outputs.front == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,7 +66,7 @@ jobs:
 
   api:
     needs: changes
-    if: needs.changes.outputs.api == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,7 +91,9 @@ jobs:
     # Runs when the tests that ran passed, and skipped jobs are fine
     if: >-
       always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      (needs.changes.outputs.front == 'true' || needs.changes.outputs.api == 'true' ||
+      github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -102,7 +106,8 @@ jobs:
     steps:
       - name: Skip unchanged service
         id: gate
-        run: echo "run=${{ (matrix.service == 'front' && needs.front.result == 'success') || (matrix.service == 'api' && needs.api.result == 'success') }}" >> "$GITHUB_OUTPUT"
+        # Publish a service when its code changed (or on a manual run) and its tests passed
+        run: echo "run=${{ (github.event_name == 'workflow_dispatch' || needs.changes.outputs[matrix.service] == 'true') && ((matrix.service == 'front' && needs.front.result == 'success') || (matrix.service == 'api' && needs.api.result == 'success')) }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: steps.gate.outputs.run == 'true'
       - uses: docker/setup-buildx-action@v4
@@ -139,10 +144,11 @@ jobs:
           push-to-registry: true
 
   deploy:
-    needs: [front, api, publish]
+    needs: [changes, front, api, publish]
     if: >-
       always() && needs.publish.result == 'success' &&
-      (needs.front.result == 'success' || needs.api.result == 'success')
+      ((needs.front.result == 'success' && (needs.changes.outputs.front == 'true' || github.event_name == 'workflow_dispatch')) ||
+      (needs.api.result == 'success' && (needs.changes.outputs.api == 'true' || github.event_name == 'workflow_dispatch')))
     runs-on: ubuntu-latest
     # The production environment only accepts deploys from main.
     environment: production
@@ -152,10 +158,13 @@ jobs:
     steps:
       - name: Choose services
         id: services
+        env:
+          FRONT: ${{ needs.front.result == 'success' && (needs.changes.outputs.front == 'true' || github.event_name == 'workflow_dispatch') }}
+          API: ${{ needs.api.result == 'success' && (needs.changes.outputs.api == 'true' || github.event_name == 'workflow_dispatch') }}
         run: |
-          if [ "${{ needs.front.result }}" = success ] && [ "${{ needs.api.result }}" = success ]; then
+          if [ "$FRONT" = true ] && [ "$API" = true ]; then
             echo "name=all" >> "$GITHUB_OUTPUT"
-          elif [ "${{ needs.front.result }}" = success ]; then
+          elif [ "$FRONT" = true ]; then
             echo "name=front" >> "$GITHUB_OUTPUT"
           else
             echo "name=api" >> "$GITHUB_OUTPUT"
