@@ -102,14 +102,21 @@ const MaxPageSize = 10000
 // constant is unknown, the page is out of range or the file cannot be read.
 // The last page can be shorter than pageSize.
 func ReadNextPage(constant string, page int, pageSize int) []byte {
-	if constant != "pi" && constant != "tau" {
+	// The file name comes from a literal, never from the client's input.
+	var name string
+	switch constant {
+	case "pi":
+		name = "pi"
+	case "tau":
+		name = "tau"
+	default:
 		return nil
 	}
 	if page < 0 || pageSize <= 0 || pageSize > MaxPageSize {
 		return nil
 	}
 
-	f, err := os.Open(filepath.Join(AssetsDir, constant))
+	f, err := os.Open(filepath.Join(AssetsDir, name))
 	if err != nil {
 		return nil
 	}
