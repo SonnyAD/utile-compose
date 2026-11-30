@@ -73,8 +73,9 @@ func MathWebsocket(w http.ResponseWriter, r *http.Request) {
 	for {
 		mt, message, err := c.ReadMessage()
 		if err != nil {
+			// The connection is closed or broken: every later read would fail too.
 			log.Println("read:", err)
-			continue
+			return
 		}
 		log.Printf("recv: %s", message)
 

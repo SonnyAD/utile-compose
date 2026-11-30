@@ -1,9 +1,11 @@
 package math
 
 import (
+	"errors"
 	"io"
 	"math/big"
 	"os"
+	"path/filepath"
 )
 
 /*
@@ -90,23 +92,37 @@ func ChudnovskyTau(n int) *big.Float {
 	return pi
 }
 
-func ReadNextPage(file string, page int, pageSize int) []byte {
-	f, err := os.Open("./assets/" + file)
+// AssetsDir holds the pi and tau files, one digit per byte after "3." or "6.".
+var AssetsDir = "./assets"
+
+// MaxPageSize bounds the page a client can ask for. The front asks for 1000.
+const MaxPageSize = 10000
+
+// ReadNextPage returns the given page of the pi or tau file, or nil when the
+// constant is unknown, the page is out of range or the file cannot be read.
+// The last page can be shorter than pageSize.
+func ReadNextPage(constant string, page int, pageSize int) []byte {
+	if constant != "pi" && constant != "tau" {
+		return nil
+	}
+	if page < 0 || pageSize <= 0 || pageSize > MaxPageSize {
+		return nil
+	}
+
+	f, err := os.Open(filepath.Join(AssetsDir, constant))
 	if err != nil {
 		return nil
 	}
+	defer f.Close()
 
 	buffer := make([]byte, pageSize)
-
-	_, err = f.Seek(int64(page*len(buffer)), io.SeekStart)
-	if err != nil {
+	n, err := f.ReadAt(buffer, int64(page)*int64(pageSize))
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil
+	}
+	if n == 0 {
 		return nil
 	}
 
-	_, err = f.Read(buffer)
-	if err != nil {
-		return nil
-	}
-
-	return buffer
+	return buffer[:n]
 }
