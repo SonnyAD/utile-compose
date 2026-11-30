@@ -1,140 +1,84 @@
-@import url(https://fonts.googleapis.com/css2?family=Roboto&family=Roboto+Mono);
-@import url(https://unpkg.com/tippy.js@6/themes/light-border.css);
+/* Temporary, while pages move off w3.css: the lowest layer, so Tailwind and daisyUI always win. */
+@import '../static/w3.css' layer(legacy);
+@import 'tailwindcss';
+@import '@fontsource-variable/roboto';
+@import '@fontsource-variable/roboto-mono';
 
-:root {
-	--madder-lake: #c83737ff;
-	--saffron: #eac435ff;
-	--corn: #e7e247ff;
-	--melon: #fab3a9ff;
-	--sea-green-crayola: #10ffcbff;
-	--caribbean-green: #40c9a2ff;
-	--viridian-green: #2f9c95ff;
-	--usafa-blue: #1b5299ff;
-	--jet: #2f2f2fff;
-	--nice-grey: #fafafa;
-	--black: #000000ff;
-
-	--main: 'Roboto', sans-serif;
-	--mono: 'Roboto Mono', monospace;
+@plugin 'daisyui' {
+	themes: false;
 }
 
-.w3-theme {
-	color: #fff !important;
-	background-color: #c83737ff !important;
+/* Light theme: the utile.space red on a warm paper background */
+@plugin 'daisyui/theme' {
+	name: 'utile';
+	default: true;
+	color-scheme: light;
+	--color-base-100: #fbfaf8;
+	--color-base-200: #f2f0ec;
+	--color-base-300: #e2dfd9;
+	--color-base-content: #1f1d1b;
+	--color-primary: #c83737;
+	--color-primary-content: #ffffff;
+	--color-secondary: #1b5299;
+	--color-secondary-content: #ffffff;
+	--color-accent: #2f9c95;
+	--color-accent-content: #0b1f1d;
+	--color-neutral: #2f2f2f;
+	--color-neutral-content: #fafafa;
+	--color-info: #1b5299;
+	--color-info-content: #ffffff;
+	--color-success: #2a7a4b;
+	--color-success-content: #ffffff;
+	--color-warning: #eac435;
+	--color-warning-content: #2f2f2f;
+	--color-error: #b42318;
+	--color-error-content: #ffffff;
+	--radius-selector: 0.25rem;
+	--radius-field: 0.25rem;
+	--radius-box: 0.375rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
 }
 
-.w3-green {
-	color: #fff !important;
-	background-color: var(--caribbean-green) !important;
+/* Dark theme: a terminal */
+@plugin 'daisyui/theme' {
+	name: 'utile-dark';
+	prefersdark: true;
+	color-scheme: dark;
+	--color-base-100: #151413;
+	--color-base-200: #1d1c1a;
+	--color-base-300: #2c2a27;
+	--color-base-content: #e8e6e3;
+	--color-primary: #ef6461;
+	--color-primary-content: #151413;
+	--color-secondary: #7aa7e0;
+	--color-secondary-content: #151413;
+	--color-accent: #4fc1b8;
+	--color-accent-content: #151413;
+	--color-neutral: #2c2a27;
+	--color-neutral-content: #e8e6e3;
+	--color-info: #7aa7e0;
+	--color-info-content: #151413;
+	--color-success: #5cc98a;
+	--color-success-content: #151413;
+	--color-warning: #eac435;
+	--color-warning-content: #151413;
+	--color-error: #ef6461;
+	--color-error-content: #151413;
+	--radius-selector: 0.25rem;
+	--radius-field: 0.25rem;
+	--radius-box: 0.375rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
 }
 
-.w3-green-alt {
-	color: var(--nice-grey) !important;
-	background-color: var(--viridian-green) !important;
-}
-
-.w3-red-light {
-	color: #fff !important;
-	background-color: var(--saffron) !important;
-}
-
-.w3-blue {
-	color: #fff !important;
-	background-color: var(--usafa-blue) !important;
-}
-
-.w3-yellow {
-	color: var(--jet) !important;
-	background-color: var(--corn) !important;
-}
-
-.w3-theme-light {
-	color: #000 !important;
-	background-color: #e8eaf6 !important;
-}
-.w3-theme-dark {
-	color: #fff !important;
-	background-color: #1a237e !important;
-}
-
-.w3-theme-l5 {
-	color: #000 !important;
-	background-color: #e8eaf6 !important;
-}
-.w3-theme-l4 {
-	color: #000 !important;
-	background-color: #c5cae9 !important;
-}
-.w3-theme-l3 {
-	color: #000 !important;
-	background-color: #9fa8da !important;
-}
-.w3-theme-l2 {
-	color: #fff !important;
-	background-color: #7986cb !important;
-}
-.w3-theme-l1 {
-	color: #fff !important;
-	background-color: #5c6bc0 !important;
-}
-.w3-theme-d1 {
-	color: #fff !important;
-	background-color: #3949ab !important;
-}
-.w3-theme-d2 {
-	color: #fff !important;
-	background-color: #303f9f !important;
-}
-.w3-theme-d3 {
-	color: #fff !important;
-	background-color: #283593 !important;
-}
-.w3-theme-d4 {
-	color: #fff !important;
-	background-color: #1a237e !important;
-}
-
-.w3-theme-action {
-	color: #fff !important;
-	background-color: #311b92 !important;
-}
-.w3-text-theme {
-	color: #1a237e !important;
-}
-
-.w3-monospace {
-	font-family: var(--mono) !important;
-}
-
-html,
-body {
-	font-family: var(--main) !important;
-}
-
-html {
-	overflow-y: scroll;
-	overflow-x: hidden;
-}
-
-html,
-body,
-#svelte {
-	height: 100%;
-}
-
-#svelte {
-	min-height: 100%;
-	display: grid;
-	grid-template-rows: 1fr auto;
-}
-
-footer {
-	text-align: center;
-	font-size: small;
-	font-style: italic;
-}
-
-.subtitle {
-	font-family: system-ui;
-	font-weight: lighter;
+@theme {
+	--font-sans: 'Roboto Variable', system-ui, sans-serif;
+	--font-mono: 'Roboto Mono Variable', ui-monospace, monospace;
 }
