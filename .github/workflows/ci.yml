@@ -144,7 +144,7 @@ jobs:
       always() && needs.publish.result == 'success' &&
       (needs.front.result == 'success' || needs.api.result == 'success')
     runs-on: ubuntu-latest
-    # The production environment asks for Sonny's approval before each deploy.
+    # The production environment only accepts deploys from main.
     environment: production
     concurrency:
       group: deploy-production
