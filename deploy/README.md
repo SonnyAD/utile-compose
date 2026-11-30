@@ -9,8 +9,8 @@ under `/srv/utile/`.
 
 1. A push to `main` runs the CI. It tests the app that changed, then publishes
    `ghcr.io/sonnyad/utile-space-front:main` or `utile-space-api:main`.
-2. The `deploy` job waits for approval in the `production` environment.
-3. Once approved, it connects over SSH with a dedicated key. On the server,
+2. The `deploy` job runs in the `production` environment, which only accepts
+   the `main` branch. It connects over SSH with a dedicated key. On the server,
    `authorized_keys` forces that key to run `/opt/utile-space/deploy.sh` and
    nothing else. The script pulls the new image and restarts the service.
 
@@ -30,7 +30,7 @@ restrict,command="/opt/utile-space/deploy.sh" ssh-ed25519 AAAA… github-actions
 
 - Secrets: `DEPLOY_SSH_KEY` (private key), `DEPLOY_KNOWN_HOSTS` (the server's
   host key line), `DEPLOY_HOST` (the server address)
-- Environment `production`, with Sonny as required reviewer
+- Environment `production`, limited to the `main` branch, without approval
 - Packages `utile-space-front` and `utile-space-api`: public, so the server
   pulls them without a token
 
