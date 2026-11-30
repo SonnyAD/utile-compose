@@ -44,26 +44,20 @@
 	});
 </script>
 
-<Header title="JSON 2 CSV" subtitle="Convert a JSON array into CSV" />
+<Header title="JSON 2 CSV" subtitle="Convert a JSON array into CSV, with a header row." />
 
-<div class="w3-row">
-	<div class="w3-col w3-half w3-padding">
-		<label for="input">JSON</label>
-		<textarea id="input" bind:value={input} class="w3-block" style="height: 100%" rows="15"
+<div class="grid gap-4 md:grid-cols-2">
+	<label>
+		<span class="mb-1 block text-sm text-base-content/75">JSON</span>
+		<textarea id="input" bind:value={input} class="textarea h-80 w-full font-mono text-sm"
 		></textarea>
-	</div>
-
-	<div class="w3-col w3-half w3-padding">
-		<label for="output">CSV</label>
+	</label>
+	<label>
+		<span class="mb-1 block text-sm text-base-content/75">CSV</span>
 		<textarea
 			id="output"
 			bind:value={output}
-			class="w3-block"
-			style="height: 100%"
-			rows="15"
+			class="textarea h-80 w-full bg-base-200 font-mono text-sm"
 			readonly></textarea>
-	</div>
+	</label>
 </div>
-
-<style>
-</style>

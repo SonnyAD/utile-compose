@@ -104,52 +104,41 @@
 
 <Header
 	title="Some mathematics stuff"
-	subtitle="Some mathematics stuff, I liked to play with like Pi, Tau, ..."
+	subtitle="π and τ, computed on the fly or read up to a million decimals."
 />
 
-<p>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => (output = compute('pi'))}>
+<div class="grid max-w-2xl gap-2 sm:grid-cols-2">
+	<button class="btn btn-primary" onclick={() => (output = compute('pi'))}>
 		Compute &pi; 10K first decimals
 	</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => (output = compute('tau'))}>
+	<button class="btn btn-primary" onclick={() => (output = compute('tau'))}>
 		Compute &tau; 10K first decimals
 	</button>
-</p>
-<p>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => requestPage('pi')}>
+	<button class="btn btn-outline" onclick={() => requestPage('pi')}>
 		Lazy load &pi; 1M first decimals
 	</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={() => requestPage('tau')}>
+	<button class="btn btn-outline" onclick={() => requestPage('tau')}>
 		Lazy load &tau; 1M first decimals
 	</button>
-</p>
+</div>
 
-<div bind:clientHeight>
-	<p title="result" style="word-break: break-all;">
+<div bind:clientHeight class="mt-6">
+	<div title="result" class="break-all">
 		{#if output}
 			{#await output}
-				...
+				…
 			{:then data}
-				<button class="w3-button w3-round grey" use:copy={{ text: data, onCopy: () => copied() }}>
-					Copy
-				</button>
-				<br /> <br />
-				{data}
+				{#if data}
+					<button class="btn btn-outline btn-sm" use:copy={{ text: data, onCopy: () => copied() }}>
+						Copy
+					</button>
+					<p class="mt-3 rounded-box border border-base-300 bg-base-200 p-4 font-mono text-sm">
+						{data}
+					</p>
+				{/if}
 			{:catch error}
 				Failed: {error.message}
 			{/await}
-		{:else}
-			&nbsp;
 		{/if}
-	</p>
+	</div>
 </div>
-
-<style>
-	button.grey {
-		background-color: #dcdcdc;
-	}
-
-	button.grey:hover {
-		background-color: #e2e2e2;
-	}
-</style>

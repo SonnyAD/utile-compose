@@ -1,29 +1,23 @@
 <script>
 	/**
 	 * @typedef {Object} Props
-	 * @property {any} title
-	 * @property {any} subtitle
-	 * @property {any} [logo]
+	 * @property {string} title
+	 * @property {string} [subtitle]
+	 * @property {string} [logo]
 	 * @property {number} [clientWidth]
 	 */
 
 	/** @type {Props} */
-	let { title, subtitle, logo = undefined, clientWidth = $bindable(0) } = $props();
+	let { title, subtitle = '', logo = undefined, clientWidth = $bindable(0) } = $props();
 </script>
 
-<h1 class="w3-xxlarge">
-	{#if logo}<img src={logo} alt="Logo" width="64px" />{/if}{title}
-</h1>
-
-<p bind:clientWidth>{subtitle}</p>
-
-<style>
-	h1 {
-		font-family: monospace;
-	}
-
-	p {
-		font-family: system-ui;
-		font-weight: lighter;
-	}
-</style>
+<header class="mb-6">
+	<h1 class="flex items-center gap-3 font-mono text-2xl font-semibold sm:text-3xl">
+		<span class="text-primary select-none" aria-hidden="true">$</span>
+		{#if logo}<img src={logo} alt="" width="48" />{/if}
+		<span>{title}</span>
+	</h1>
+	{#if subtitle}
+		<p class="mt-2 text-base-content/75" bind:clientWidth>{subtitle}</p>
+	{/if}
+</header>

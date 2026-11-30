@@ -60,7 +60,7 @@
 
 		searching = true;
 		links = [];
-		const res = await fetch(API_URL + '/links?search=' + term, {
+		const res = await fetch(API_URL + '/links?search=' + encodeURIComponent(term), {
 			method: 'GET',
 			headers: {
 				Accept: 'application/json'
@@ -74,13 +74,6 @@
 		searching = false;
 	}
 
-	const onKeyPress = (/** @type {{ charCode: number; }} */ e) => {
-		// RETURN / ENTER
-		if (e.charCode === 13) {
-			search(searchTerm);
-		}
-	};
-
 	const onKeyDown = (/** @type {{ keyCode: number; }} */ e) => {
 		// ESCAPE
 		if (e.keyCode === 27) {
@@ -91,125 +84,90 @@
 	const onSubmit = () => {
 		search(searchTerm);
 	};
+
+	// Tag colors come from Notion; each maps to a readable badge in both themes
+	/** @type {Record<string, string>} */
+	const tagClasses = {
+		blue: 'bg-blue-500/15 text-blue-800 dark:text-blue-300',
+		brown: 'bg-amber-800/15 text-amber-900 dark:text-amber-300',
+		gray: 'bg-stone-500/15 text-stone-700 dark:text-stone-300',
+		green: 'bg-green-500/15 text-green-800 dark:text-green-300',
+		orange: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
+		pink: 'bg-pink-500/15 text-pink-800 dark:text-pink-300',
+		purple: 'bg-purple-500/15 text-purple-800 dark:text-purple-300',
+		red: 'bg-red-500/15 text-red-800 dark:text-red-300',
+		yellow: 'bg-yellow-500/20 text-yellow-900 dark:text-yellow-200',
+		default: 'bg-base-300 text-base-content'
+	};
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
 
 <Header
 	title="Links"
-	subtitle="Find below a list of curated links for software engineers on various subject like DevOps, GameDev or others."
+	subtitle="Curated links for software engineers, on DevOps, game development and more."
 />
 
-<hr />
+<form
+	class="flex max-w-2xl gap-2"
+	role="search"
+	onsubmit={(event) => {
+		event.preventDefault();
+		onSubmit();
+	}}
+>
+	<label class="flex-1">
+		<span class="sr-only">Search the links</span>
+		<input
+			type="search"
+			bind:value={searchTerm}
+			bind:this={inputField}
+			placeholder="Search…"
+			class="input w-full"
+		/>
+	</label>
+	<button type="submit" class="btn btn-primary">Search</button>
+</form>
 
-<div class="w3-container w3-section" role="document">
-	<form
-		class="w3-row"
-		onsubmit={(event) => {
-			event.preventDefault();
-			onSubmit();
-		}}
-	>
-		<div class="w3-col l10 m10 s10" style="padding-right: 4px">
-			<input
-				type="text"
-				bind:value={searchTerm}
-				bind:this={inputField}
-				onkeypress={onKeyPress}
-				class="w3-input w3-round"
-			/>
-		</div>
-		<div class="w3-rest" style="padding-left: 4px">
-			<input type="submit" value="Search" class="w3-button w3-ripple w3-theme w3-block w3-round" />
-		</div>
-	</form>
-</div>
-
-<div class="w3-container w3-responsive">
-	<div class="w3-row w3-border-bottom w3-border-black w3-padding-small w3-large">
-		<div class="w3-col l3 m12 s12"><strong>URL</strong></div>
-		<div class="w3-col l7 m12 s12"><strong>Description</strong></div>
-		<div class="w3-col l2 m12 s12"><strong>Tags</strong></div>
-	</div>
-	<div class="w3-row w3-margin-bottom" style="overflow-y: scroll; height: 75vh;">
-		{#if searching}
-			<div class="links-row w3-row w3-padding-small w3-border-bottom w3-hover-border-blue">
-				<div class="w3-col l12 m12 s12"><em>Searching...</em></div>
-			</div>
-		{:else if links.length > 0}
-			{#each links as link}
-				<div class="links-row w3-row w3-padding-small w3-border-bottom w3-hover-border-blue">
-					<div class="w3-col l3 m6 s12">
-						<a href={link.url} title={link.description} target="_blank" rel="noopener">
-							<strong>{link.url.replace(/https?:\/\//, '')}</strong>
-						</a>
-					</div>
-					<div class="w3-col l7 m6 s12"><em>{link.description}</em>&nbsp;</div>
-					<div class="w3-col l2 m12 s12">
-						{#each link.tags as tag}
-							<small class="w3-tag w3-padding-small w3-{tag.color}" style="margin: 0 5px 5px 0;">
-								{tag.name}
-							</small>
-						{/each}
-					</div>
+<ul class="mt-6 divide-y divide-base-300 rounded-box border border-base-300">
+	{#if searching}
+		<li class="p-4"><em>Searching…</em></li>
+	{:else if links.length > 0}
+		{#each links as link}
+			<li class="links-row grid gap-1 p-4 md:grid-cols-[minmax(0,16rem)_1fr_auto] md:gap-4">
+				<a
+					href={link.url}
+					title={link.description}
+					target="_blank"
+					rel="noopener"
+					class="link link-hover truncate font-mono text-sm font-semibold text-primary"
+				>
+					{link.url.replace(/https?:\/\//, '')}
+				</a>
+				<p class="line-clamp-2 text-sm text-base-content/80">{link.description}</p>
+				<div class="flex flex-wrap gap-1 md:justify-end">
+					{#each link.tags as tag}
+						<span
+							class="rounded-selector px-2 py-0.5 text-xs font-medium {tagClasses[tag.color] ??
+								tagClasses.default}"
+						>
+							{tag.name}
+						</span>
+					{/each}
 				</div>
-			{/each}
+			</li>
+		{/each}
+	{:else}
+		<li class="p-4"><em>{!initialLoadDone ? 'Loading…' : 'No results.'}</em></li>
+	{/if}
+</ul>
+
+{#if next != ''}
+	<div class="mt-4 text-center">
+		{#if loadingMore}
+			…
 		{:else}
-			<div class="links-row w3-row w3-padding-small w3-border-bottom w3-hover-border-blue">
-				<div class="w3-col l12 m12 s12">
-					<em>{!initialLoadDone ? 'Loading...' : 'No results.'}</em>
-				</div>
-			</div>
+			<button onclick={loadMore} class="btn btn-outline">Load more</button>
 		{/if}
 	</div>
-	<div class="w3-row w3-light-grey">
-		{#if next != ''}
-			{#if loadingMore}
-				<div class="w3-center">...</div>
-			{:else}
-				<div class="w3-center">
-					<button onclick={loadMore} class="w3-btn w3-ripple w3-theme">Load More</button>
-				</div>
-			{/if}
-		{/if}
-	</div>
-</div>
-
-<style>
-	.links-row {
-		background-color: var(--nice-grey);
-	}
-
-	.links-row {
-		font-size: small;
-	}
-
-	.links-row > .w3-col:first-child {
-		line-height: 1.5em;
-
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		display: block;
-		overflow: hidden;
-	}
-	.links-row > .w3-col:nth-child(2) {
-		line-height: 1.5em;
-		height: 3em;
-
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		overflow: hidden;
-	}
-
-	@supports (-webkit-line-clamp: 2) {
-		.links-row > .w3-col:nth-child(2) {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: initial;
-			display: -webkit-box;
-			line-clamp: 2;
-			-webkit-line-clamp: 2;
-			-webkit-box-orient: vertical;
-		}
-	}
-</style>
+{/if}

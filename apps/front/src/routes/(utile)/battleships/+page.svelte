@@ -1,6 +1,5 @@
 <script>
 	import Header from '#lib/components/Header.svelte';
-	import { Moon } from 'svelte-loading-spinners';
 	import { gridSize, cellSize } from '#lib/battleships/constants.js';
 	import { API_URL, DEBUG } from '#lib/Env.js';
 	import { startWebsocket } from '#lib/battleships/websocket.js';
@@ -917,196 +916,157 @@
 <Header
 	bind:clientWidth={canvasWidth}
 	title="Battleships"
-	subtitle="Battleships game with cryptographic commitments"
+	subtitle="Battleships for two players, with cryptographic commitments"
 />
 
-<p>&nbsp;</p>
-
-<div id="buttons" class="w3-bar w3-blue-grey" style="font-size: small;">
+<div
+	id="buttons"
+	class="flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-200 p-2"
+>
 	{#if !connected}
-		<button
-			class="w3-bar-item w3-button w3-mobile w3-text-white"
-			style="background-color: #c83737ff;"
-		>
-			<Moon size="15" color="#ffffff" unit="px" duration="1s" />
-			Connecting to server ...
-		</button>
+		<span class="btn btn-sm btn-primary no-animation">
+			<span class="loading loading-spinner loading-xs"></span>
+			Connecting to server…
+		</span>
 	{:else}
-		<div class="w3-dropdown-hover w3-mobile w3-right" style="margin: auto 0;">
-			<button class="w3-button w3-mobile w3-khaki">🔍 Stats</button>
-			<div class="w3-dropdown-content w3-dark-yellow">
-				<p style="padding: 0 1rem;">
-					<small>
-						<em>
-							{#await stats}
-								Online Players: ...
-							{:then data}
-								Online Players: {data.onlinePlayers}
-							{:catch}
-								Online Players: ...
-							{/await}
-						</em>
-					</small>
-				</p>
-				<p style="padding: 0 1rem;">
-					<small>
-						<em>
-							{#await stats}
-								Pending Matches: ...
-							{:then data}
-								Pending Matches: {data.pendingMatches}
-							{:catch}
-								Pending Matches: ...
-							{/await}
-						</em>
-					</small>
-				</p>
-				<p style="padding: 0 1rem;">
-					<small>
-						<em>
-							{#await stats}
-								Ongoing Matches: ...
-							{:then data}
-								Ongoing Matches: {data.ongoingMatches}
-							{:catch}
-								Ongoing Matches: ...
-							{/await}
-						</em>
-					</small>
-				</p>
-				<p style="padding: 0 1rem;">
-					<small>
-						<em>
-							{#await stats}
-								Finished Matches: ...
-							{:then data}
-								Finished Matches: {data.finishedMatches}
-							{:catch}
-								Finished Matches: ...
-							{/await}
-						</em>
-					</small>
-				</p>
-				<p style="padding: 0 1rem;">
-					<small>
-						<em>
-							{#await stats}
-								Total Matches: ...
-							{:then data}
-								Total Matches: {data.totalMatches}
-							{:catch}
-								Total Matches: ...
-							{/await}
-						</em>
-					</small>
-				</p>
-			</div>
-		</div>
-
 		{#if $gameState.gameState == GameState.Pending || $gameState.gameState == GameState.Over}
-			<button class="w3-bar-item w3-button w3-mobile w3-green" onclick={startNewGame}>
-				🎮 Start New Game
-			</button>
-			<button class="w3-bar-item w3-button w3-mobile w3-green-alt" onclick={joinGame}>
-				🚪 Join Game
-			</button>
+			<button class="btn btn-sm btn-primary" onclick={startNewGame}>🎮 Start New Game</button>
+			<button class="btn btn-sm btn-outline" onclick={joinGame}>🚪 Join Game</button>
 		{/if}
 
 		{#if $gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-			<button class="w3-bar-item w3-button w3-mobile w3-theme" onclick={giveUp}>🏳️ Give Up</button>
+			<button class="btn btn-sm btn-outline btn-error" onclick={giveUp}>🏳️ Give Up</button>
 		{/if}
 
 		{#if $gameState.gameState == GameState.InGame}
-			<p class="w3-bar-item w3-mobile w3-center" style="margin: auto;">
-				<small><em>Turn number:</em></small>
-				{$gameState.turn}
-			</p>
+			<span class="px-2 text-sm">
+				<span class="text-base-content/75">Turn</span>
+				<span class="font-mono">{$gameState.turn}</span>
+			</span>
 		{/if}
+
+		<details class="dropdown dropdown-end ml-auto">
+			<summary class="btn btn-sm btn-ghost">🔍 Stats</summary>
+			<div
+				class="dropdown-content z-10 mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-4 text-sm shadow"
+			>
+				<dl class="space-y-1">
+					<div class="flex justify-between gap-6">
+						<dt>Online players</dt>
+						<dd class="font-mono">
+							{#await stats}…{:then data}{data.onlinePlayers}{:catch}…{/await}
+						</dd>
+					</div>
+					<div class="flex justify-between gap-6">
+						<dt>Pending matches</dt>
+						<dd class="font-mono">
+							{#await stats}…{:then data}{data.pendingMatches}{:catch}…{/await}
+						</dd>
+					</div>
+					<div class="flex justify-between gap-6">
+						<dt>Ongoing matches</dt>
+						<dd class="font-mono">
+							{#await stats}…{:then data}{data.ongoingMatches}{:catch}…{/await}
+						</dd>
+					</div>
+					<div class="flex justify-between gap-6">
+						<dt>Finished matches</dt>
+						<dd class="font-mono">
+							{#await stats}…{:then data}{data.finishedMatches}{:catch}…{/await}
+						</dd>
+					</div>
+					<div class="flex justify-between gap-6">
+						<dt>Total matches</dt>
+						<dd class="font-mono">
+							{#await stats}…{:then data}{data.totalMatches}{:catch}…{/await}
+						</dd>
+					</div>
+				</dl>
+			</div>
+		</details>
 	{/if}
 </div>
 
-<div class="w3-container w3-border" style="display: flex; flex-direction: column; padding: 0;">
-	<div>
-		<div class="w3-bar w3-dark-grey">
-			<span class="w3-bar-item w3-mobile"><strong>Opponent's board</strong></span>
+<!-- The boards keep a light background in both themes: the canvases draw dark lines. -->
+<div class="mt-4 overflow-hidden rounded-box border border-base-300">
+	<section aria-label="Opponent's board">
+		<div class="flex flex-wrap items-center gap-2 bg-neutral px-3 py-2 text-neutral-content">
+			<h2 class="font-mono text-sm font-semibold">Opponent's board</h2>
 
 			{#if $gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-				<button
-					class="w3-bar-item w3-button w3-mobile w3-text-white w3-right"
-					style="background-color: rgb(82 177 65);"
+				<span
+					class="badge badge-sm ml-auto {$gameState.opponentJoined
+						? 'badge-success'
+						: 'badge-warning'}"
 				>
 					{#if !$gameState.opponentJoined}
-						<div style="display: inline-block;">
-							<Moon size="15" color="#ffffff" unit="px" duration="1s" />
-						</div>
-						Waiting for an opponent...
+						<span class="loading loading-spinner loading-xs"></span>
+						Waiting for an opponent…
 					{:else}
-						🟢 Opponent online.
+						Opponent online
 					{/if}
-				</button>
+				</span>
 			{/if}
 
 			{#if ($gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned) && $gameState.opponentJoined}
 				<button
-					class="w3-bar-item w3-button w3-mobile w3-green w3-right"
+					class="btn btn-xs btn-ghost"
 					onclick={() => settings.muteOpponent(!$settings.opponentMuted)}
 				>
-					{#if $settings.opponentMuted}🔊 Unm{:else}🤐 M{/if}ute Opponent
+					{#if $settings.opponentMuted}🔊 Unm{:else}🤐 M{/if}ute opponent
 				</button>
-				<div class="w3-dropdown-hover w3-mobile w3-right" style="margin: auto 0;">
-					<button class="w3-button w3-mobile w3-yellow">😀 Send Emoji</button>
-					<div class="w3-dropdown-content w3-dark-yellow">
-						<button onclick={() => sendEmoji(0)} class="w3-bar-item w3-button w3-mobile w3-center">
-							😜
-						</button>
-						<button onclick={() => sendEmoji(1)} class="w3-bar-item w3-button w3-mobile w3-center">
-							🫡
-						</button>
-						<button onclick={() => sendEmoji(2)} class="w3-bar-item w3-button w3-mobile w3-center">
-							😵
-						</button>
-						<button onclick={() => sendEmoji(3)} class="w3-bar-item w3-button w3-mobile w3-center">
-							🤯
-						</button>
-						<button onclick={() => sendEmoji(4)} class="w3-bar-item w3-button w3-mobile w3-center">
-							🫣
-						</button>
-						<button onclick={() => sendEmoji(5)} class="w3-bar-item w3-button w3-mobile w3-center">
-							🛟
-						</button>
-					</div>
-				</div>
-			{/if}
-		</div>
-		<canvas style="margin: auto;" id="opponent"></canvas>
-	</div>
-	<div class="w3-bar">
-		<div class="w3-bar w3-dark-grey">
-			<span class="w3-bar-item w3-mobile"><strong>My board</strong></span>
-			{#if $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-				<button class="w3-bar-item w3-button w3-mobile w3-blue w3-right" onclick={resetPositions}>
-					↩️ Reset Positions
-				</button>
-				{#if $gameState.gameState == GameState.Positioned && $gameState.opponentJoined}
-					<button
-						class="w3-bar-item w3-button w3-mobile w3-red-light w3-right"
-						onclick={lockPositions}
+				<details class="dropdown dropdown-end">
+					<summary class="btn btn-xs btn-ghost">😀 Send emoji</summary>
+					<ul
+						class="menu dropdown-content menu-horizontal z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 text-base-content shadow"
 					>
-						🔒 Lock Positions
-					</button>
-				{:else}
-					<button class="w3-bar-item w3-button w3-mobile w3-red-light w3-disabled w3-right">
-						🔒 Lock Positions
-					</button>
-				{/if}
+						<li>
+							<button onclick={() => sendEmoji(0)} class="text-xl" aria-label="Send 😜">😜</button>
+						</li>
+						<li>
+							<button onclick={() => sendEmoji(1)} class="text-xl" aria-label="Send 🫡">🫡</button>
+						</li>
+						<li>
+							<button onclick={() => sendEmoji(2)} class="text-xl" aria-label="Send 😵">😵</button>
+						</li>
+						<li>
+							<button onclick={() => sendEmoji(3)} class="text-xl" aria-label="Send 🤯">🤯</button>
+						</li>
+						<li>
+							<button onclick={() => sendEmoji(4)} class="text-xl" aria-label="Send 🫣">🫣</button>
+						</li>
+						<li>
+							<button onclick={() => sendEmoji(5)} class="text-xl" aria-label="Send 🛟">🛟</button>
+						</li>
+					</ul>
+				</details>
 			{/if}
 		</div>
-		<canvas style="margin: auto;" id="mine"></canvas>
-	</div>
+		<div class="board flex justify-center"><canvas id="opponent"></canvas></div>
+	</section>
+
+	<section aria-label="My board" class="border-t border-base-300">
+		<div class="flex flex-wrap items-center gap-2 bg-neutral px-3 py-2 text-neutral-content">
+			<h2 class="font-mono text-sm font-semibold">My board</h2>
+			{#if $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
+				<button class="btn btn-xs btn-ghost ml-auto" onclick={resetPositions}>
+					↩️ Reset positions
+				</button>
+				<button
+					class="btn btn-xs btn-warning"
+					disabled={!($gameState.gameState == GameState.Positioned && $gameState.opponentJoined)}
+					onclick={lockPositions}
+				>
+					🔒 Lock positions
+				</button>
+			{/if}
+		</div>
+		<div class="board flex justify-center"><canvas id="mine"></canvas></div>
+	</section>
 </div>
 
 <style>
-	:global(#buttons .wrapper) {
-		display: inline-flex;
+	.board {
+		background: #fbfaf8;
 	}
 </style>

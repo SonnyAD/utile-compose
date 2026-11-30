@@ -24,25 +24,18 @@
 	let die = $state();
 </script>
 
-<div class="w3-col w3-third w3-center">
+<td class="font-mono text-lg" aria-live="polite">
 	{#if die}
 		{#await die}
-			...
+			…
 		{:then data}
 			{data}
 		{:catch error}
 			Failed: {error.message}
 		{/await}
-	{:else}
-		&nbsp;
 	{/if}
-</div>
+</td>
 
-<div class="w3-col w3-third w3-center">
-	<button class="w3-btn w3-ripple w3-theme w3-round" onclick={() => (die = roll(faces))}>
-		Roll
-	</button>
-</div>
-
-<style>
-</style>
+<td class="text-right">
+	<button class="btn btn-primary btn-sm" onclick={() => (die = roll(faces))}>Roll</button>
+</td>
