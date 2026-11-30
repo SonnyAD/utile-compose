@@ -15,6 +15,11 @@
 	let menuOpen = $state(false);
 	afterNavigate(() => (menuOpen = false));
 
+	/** @param {KeyboardEvent} event */
+	function closeOnEscape(event) {
+		if (event.key === 'Escape') menuOpen = false;
+	}
+
 	const tool = $derived(toolAt(page.url.pathname));
 	const title = $derived(
 		tool ? `${tool.name} — utile.space` : 'utile.space — the Swiss Army Knife webtool'
@@ -33,13 +38,23 @@
 	};
 </script>
 
+<svelte:window onkeydown={closeOnEscape} />
+
 <svelte:head>
 	<title>{title}</title>
 	<meta name="description" content={description} />
 </svelte:head>
 
 <div class="drawer lg:drawer-open">
-	<input id="menu" type="checkbox" class="drawer-toggle" bind:checked={menuOpen} />
+	<!-- daisyUI drives the drawer with this checkbox; the buttons below are what people use -->
+	<input
+		id="menu"
+		type="checkbox"
+		class="drawer-toggle"
+		bind:checked={menuOpen}
+		aria-hidden="true"
+		tabindex="-1"
+	/>
 
 	<div class="drawer-content flex min-h-dvh flex-col">
 		<header
@@ -48,25 +63,40 @@
 			<a href="/" aria-label="utile.space, home">
 				<img src="/logo.svg" alt="" class="h-9 w-auto" />
 			</a>
-			<span class="truncate font-mono text-sm opacity-70">~{tool ? tool.label : '/'}</span>
-			<label for="menu" class="btn btn-square btn-ghost ml-auto" aria-label="Open the menu">
+			<span class="truncate font-mono text-sm text-base-content/75">
+				~{tool ? tool.label : '/'}
+			</span>
+			<button
+				type="button"
+				class="btn btn-square btn-ghost ml-auto"
+				aria-label="Open the menu"
+				aria-expanded={menuOpen}
+				aria-controls="side-menu"
+				onclick={() => (menuOpen = true)}
+			>
 				<Fa icon={faBars} />
-			</label>
+			</button>
 		</header>
 
 		<main class="w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
 			{@render children?.()}
 		</main>
 
-		<footer class="border-t border-base-300 px-4 py-4 text-center font-mono text-xs opacity-70">
+		<footer
+			class="border-t border-base-300 px-4 py-4 text-center font-mono text-xs text-base-content/75"
+		>
 			utile.space v{PUBLIC_VERSION} · © {new Date().getFullYear()} ·
 			<a class="link" href="https://sonny.alvesdi.as">sonny.alvesdi.as</a>
 		</footer>
 	</div>
 
 	<div class="drawer-side z-20">
-		<label for="menu" class="drawer-overlay" aria-label="Close the menu"></label>
-		<aside class="flex min-h-full w-64 flex-col border-r border-base-300 bg-base-200 px-5 py-6">
+		<!-- Mouse and touch only: Escape and every link also close the menu -->
+		<label for="menu" class="drawer-overlay" aria-hidden="true"></label>
+		<aside
+			id="side-menu"
+			class="flex min-h-full w-64 flex-col border-r border-base-300 bg-base-200 px-5 py-6"
+		>
 			<a href="/" class="mx-auto block" aria-label="utile.space, home">
 				<img src="/logo.svg" alt="" class="w-40" />
 			</a>

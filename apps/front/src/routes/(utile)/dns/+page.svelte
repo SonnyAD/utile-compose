@@ -1,20 +1,12 @@
 <script>
 	import { notifier } from '#lib/notifications/index.js';
 	import { API_URL } from '#lib/Env.js';
-	import Button from '#lib/Button.svelte';
 	import Header from '#lib/components/Header.svelte';
 
 	import { copy } from 'svelte-copy';
 	import Fa from 'svelte-fa';
 	import { faSync } from '@fortawesome/free-solid-svg-icons';
 	import { onMount } from 'svelte';
-
-	/**
-	 * @param {{ detail: { text: string; }; }} e
-	 */
-	function receiveDispatch(e) {
-		openIPDetails(e.detail.text);
-	}
 
 	/**
 	 * @param {string} ip
@@ -54,7 +46,8 @@
 	});
 
 	const roll = async (/** @type {string} */ type, /** @type {string} */ domain) => {
-		const res = await fetch(API_URL + '/dns/' + type + '/' + domain, {
+		const path = (type ? `/dns/${type}/` : '/dns/') + encodeURIComponent(domain);
+		const res = await fetch(API_URL + path, {
 			method: 'GET',
 			headers: {
 				Accept: 'application/json'
@@ -73,26 +66,49 @@
 		resolution = roll(type, currentDomain);
 	}
 
-	function onchange() {
-		if (inputField != null) inputField.placeholder = type != 'ptr' ? 'Domain' : 'IP';
-	}
-
-	const onKeyPress = (/** @type {{ charCode: number; }} */ e) => {
-		if (e.charCode === 13) {
-			currentDomain = domain;
-			domain = '';
-			resolution = roll(type, currentDomain);
-		}
-	};
-
 	const copied = () => {
-		notifier.success('IP copied to clipboard!');
+		notifier.success('Copied to clipboard!');
 	};
+
+	/**
+	 * One row per record: what to show, what to copy, and the IP to look up for A records.
+	 * @param {any} data
+	 * @returns {{ text: string, copy: string, ip?: string }[]}
+	 */
+	function rowsOf(data) {
+		const r = data?.resolution ?? {};
+		switch (data?.type) {
+			case 'dns':
+				return (r.addresses ?? []).map((/** @type {string} */ a) => ({ text: a, copy: a, ip: a }));
+			case 'aaaa':
+			case 'ns':
+				return (r.hosts ?? []).map((/** @type {string} */ h) => ({ text: h, copy: h }));
+			case 'mx':
+				return (r.records ?? []).map((/** @type {any} */ m) => ({
+					text: `${m.host} ${m.pref}`,
+					copy: m.host
+				}));
+			case 'caa':
+				return (r.records ?? []).map((/** @type {any} */ c) => ({
+					text: `${c.flag} ${c.tag} ${c.value}`,
+					copy: c.value
+				}));
+			case 'txt':
+				return (r.values ?? []).map((/** @type {string} */ v) => ({ text: v, copy: v }));
+			case 'ptr':
+				return (r.domains ?? []).map((/** @type {string} */ d) => ({ text: d, copy: d }));
+			case 'cname':
+			case 'dmarc':
+				return r.value ? [{ text: r.value, copy: r.value }] : [];
+			default:
+				return [];
+		}
+	}
 </script>
 
 <Header
 	title="DNS Resolver"
-	subtitle="Use this page to resolve various type DNS of records: A, CNAME, MX, TXT, etc."
+	subtitle="Resolve DNS records: A, AAAA, CAA, CNAME, DMARC, MX, NS, TXT, or PTR for an IP."
 />
 
 <form
@@ -100,22 +116,25 @@
 		event.preventDefault();
 		resolve();
 	}}
-	class="w3-container w3-row-padding"
+	class="flex max-w-2xl flex-wrap items-end gap-2"
 >
-	<div class="w3-col m5 l5">
+	<label class="w-full sm:flex-1">
+		<span class="mb-1 block text-sm text-base-content/75">{type === 'ptr' ? 'IP' : 'Domain'}</span>
 		<input
 			bind:value={domain}
 			bind:this={inputField}
-			onkeypress={onKeyPress}
 			type="text"
 			name="domain"
-			placeholder="Domain"
-			class="w3-input w3-round"
+			placeholder={type === 'ptr' ? '1.1.1.1' : 'example.com'}
+			autocapitalize="off"
+			spellcheck="false"
+			class="input w-full font-mono"
 		/>
-	</div>
-	<div class="w3-col m5 l4">
-		<select name="type" bind:value={type} {onchange} class="w3-select w3-round">
-			<option value="">DNS</option>
+	</label>
+	<label>
+		<span class="mb-1 block text-sm text-base-content/75">Record</span>
+		<select name="type" bind:value={type} class="select w-32">
+			<option value="">A</option>
 			<option value="aaaa">AAAA</option>
 			<option value="caa">CAA</option>
 			<option value="cname">CNAME</option>
@@ -125,248 +144,55 @@
 			<option value="txt">TXT</option>
 			<option value="ptr">PTR</option>
 		</select>
-	</div>
-	<div class="w3-col m2 l3">
-		<button disabled={!domain} type="submit" class="w3-button utile-button w3-round">
-			Resolve
-		</button>
-	</div>
+	</label>
+	<button disabled={!domain} type="submit" class="btn btn-primary">Resolve</button>
 </form>
+
 {#if resolution}
-	<table class="styled-table w3-margin">
-		<thead>
-			<tr>
-				<th><strong>{currentDomain}</strong></th>
-				<th class="w3-right">
-					<button
-						class="w3-button w3-round w3-light-grey"
-						onclick={() => (resolution = roll(currentType, currentDomain))}
-					>
-						<Fa icon={faSync} primaryColor="#a02c2c" />
-					</button>
-				</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#await resolution}
-				<tr><td colspan="2">...</td></tr>
-			{:then data}
-				{#if data.type == 'dns'}
-					{#each data.resolution.addresses as address}
+	<div class="mt-6 max-w-3xl overflow-x-auto rounded-box border border-base-300">
+		<table class="table">
+			<thead>
+				<tr>
+					<th class="font-mono text-base-content">{currentDomain}</th>
+					<th class="text-right">
+						<button
+							class="btn btn-ghost btn-sm"
+							aria-label="Resolve again"
+							onclick={() => (resolution = roll(currentType, currentDomain))}
+						>
+							<Fa icon={faSync} />
+						</button>
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#await resolution}
+					<tr><td colspan="2">…</td></tr>
+				{:then data}
+					{#each rowsOf(data) as row}
 						<tr>
-							<td>
-								{address}
-							</td>
-							<td style="text-align: right;">
-								<Button
-									toggle="false"
-									text="Details"
-									sendDispatch={address}
-									on:message={receiveDispatch}
-								/>
+							<td class="font-mono break-all">{row.text}</td>
+							<td class="text-right whitespace-nowrap">
+								{#if row.ip}
+									<button class="btn btn-ghost btn-sm" onclick={() => openIPDetails(row.ip ?? '')}>
+										Details
+									</button>
+								{/if}
 								<button
-									class="w3-button w3-round"
-									use:copy={{ text: address, onCopy: () => copied() }}
+									class="btn btn-outline btn-sm"
+									use:copy={{ text: row.copy, onCopy: () => copied() }}
 								>
 									Copy
 								</button>
 							</td>
 						</tr>
+					{:else}
+						<tr><td colspan="2"><em>No record found</em></td></tr>
 					{/each}
-				{:else if data.type == 'aaaa'}
-					{#each data.resolution.hosts as host}
-						<tr>
-							<td>
-								{host}
-							</td>
-							<td style="text-align: right;">
-								<button
-									class="w3-button w3-round"
-									use:copy={{ text: host, onCopy: () => copied() }}
-								>
-									Copy
-								</button>
-							</td>
-						</tr>
-					{/each}
-				{:else if data.type == 'ns'}
-					{#each data.resolution.hosts as host}
-						<tr>
-							<td>
-								{host}
-							</td>
-							<td style="text-align: right;">
-								<button
-									class="w3-button w3-round"
-									use:copy={{ text: host, onCopy: () => copied() }}
-								>
-									Copy
-								</button>
-							</td>
-						</tr>
-					{/each}
-				{:else if data.type == 'mx'}
-					{#each data.resolution.records as record}
-						<tr>
-							<td>
-								{record.host}
-								{record.pref}
-							</td>
-							<td style="text-align: right;">
-								<button
-									class="w3-button w3-round"
-									use:copy={{ text: record.host, onCopy: () => copied() }}
-								>
-									Copy
-								</button>
-							</td>
-						</tr>
-					{/each}
-				{:else if data.type == 'caa'}
-					{#each data.resolution.records as record}
-						<tr>
-							<td>
-								{record.flag}
-								{record.tag}
-								{record.value}
-							</td>
-							<td style="text-align: right;">
-								<button
-									class="w3-button w3-round"
-									use:copy={{ text: record.value, onCopy: () => copied() }}
-								>
-									Copy
-								</button>
-							</td>
-						</tr>
-					{/each}
-				{:else if data.type == 'txt'}
-					{#each data.resolution.values as value}
-						<tr>
-							<td>
-								{value}
-							</td>
-							<td style="text-align: right;">
-								<button
-									class="w3-button w3-round"
-									use:copy={{ text: value, onCopy: () => copied() }}
-								>
-									Copy
-								</button>
-							</td>
-						</tr>
-					{/each}
-				{:else if data.type == 'ptr'}
-					{#each data.resolution.domains as domain}
-						<tr>
-							<td>
-								{domain}
-							</td>
-							<td style="text-align: right;">
-								<button
-									class="w3-button w3-round"
-									use:copy={{ text: domain, onCopy: () => copied() }}
-								>
-									Copy
-								</button>
-							</td>
-						</tr>
-					{/each}
-				{:else if data.type == 'cname'}
-					<tr>
-						<td>
-							{data.resolution.value}
-						</td>
-						<td style="text-align: right;">
-							<button
-								class="w3-button w3-round"
-								use:copy={{ text: data.resolution.value, onCopy: () => copied() }}
-							>
-								Copy
-							</button>
-						</td>
-					</tr>
-				{:else if data.type == 'dmarc'}
-					<tr>
-						<td>
-							{data.resolution.value}
-						</td>
-						<td style="text-align: right;">
-							<button
-								class="w3-button w3-round"
-								use:copy={{ text: data.resolution.value, onCopy: () => copied() }}
-							>
-								Copy
-							</button>
-						</td>
-					</tr>
-				{:else}
-					<tr><td><em>No record found</em></td></tr>
-				{/if}
-			{:catch error}
-				<tr><td><em>No record found ({error.message})</em></td></tr>
-			{/await}
-		</tbody>
-	</table>
+				{:catch error}
+					<tr><td colspan="2"><em>No record found ({error.message})</em></td></tr>
+				{/await}
+			</tbody>
+		</table>
+	</div>
 {/if}
-
-<style>
-	.utile-button,
-	.utile-button:active {
-		background-color: #c83737;
-		color: white;
-	}
-	.utile-button:hover {
-		background-color: #a02c2c;
-		color: white;
-		cursor: pointer;
-	}
-
-	.styled-table {
-		border-collapse: collapse;
-		border-radius: 6px 6px 0px 0px;
-
-		font-size: 0.9em;
-		font-family: sans-serif;
-		min-width: 400px;
-		box-shadow: 0 0 20px rgba(0, 0, 0, 0.15);
-		overflow: hidden;
-	}
-
-	.styled-table thead tr {
-		background-color: #c83737;
-		color: #ffffff;
-		text-align: left;
-	}
-
-	.styled-table th,
-	.styled-table td {
-		padding: 12px 15px;
-		vertical-align: middle;
-	}
-
-	.styled-table th button,
-	.styled-table td button {
-		margin: auto;
-	}
-
-	.styled-table tbody tr {
-		border-bottom: 1px solid #dddddd;
-	}
-
-	.styled-table tbody tr:nth-of-type(even) {
-		background-color: #f3f3f3;
-	}
-
-	.styled-table tbody tr button {
-		background-color: #dcdcdc;
-	}
-
-	.styled-table tbody button:hover {
-		background-color: #e2e2e2;
-	}
-
-	.styled-table tbody tr:last-of-type {
-		border-bottom: 2px solid #c83737;
-	}
-</style>

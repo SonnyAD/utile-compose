@@ -1,8 +1,8 @@
-/* Temporary, while pages move off w3.css: the lowest layer, so Tailwind and daisyUI always win. */
-@import '../static/w3.css' layer(legacy);
 @import 'tailwindcss';
 @import '@fontsource-variable/roboto';
 @import '@fontsource-variable/roboto-mono';
+
+@plugin '@tailwindcss/typography';
 
 @plugin 'daisyui' {
 	themes: false;

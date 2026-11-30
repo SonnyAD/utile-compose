@@ -27,21 +27,41 @@
 	});
 </script>
 
-<Header title="JSON Tree View" subtitle="Get a tree view of your JSON" />
+<Header title="JSON Tree View" subtitle="Paste a JSON document to explore it as a tree." />
 
-<div class="w3-row">
-	<div class="w3-col w3-half w3-padding">
-		<textarea bind:value={input} class="w3-block" style="height: 100%" rows="15"></textarea>
-	</div>
+<div class="grid gap-4 md:grid-cols-2">
+	<label>
+		<span class="mb-1 block text-sm text-base-content/75">JSON</span>
+		<textarea bind:value={input} class="textarea h-80 w-full font-mono text-sm"></textarea>
+	</label>
 
-	<div class="w3-col w3-half w3-padding">
+	<div class="json-tree min-h-80 overflow-auto rounded-box border border-base-300 bg-base-200 p-4">
 		{#if json}
 			<JSONTree value={json} defaultExpandedLevel={1} />
 		{:else}
-			&nbsp;
+			<p class="text-sm text-base-content/75">The tree appears here.</p>
 		{/if}
 	</div>
 </div>
 
 <style>
+	/* Theme colors, so the tree stays readable in light and dark */
+	.json-tree {
+		--json-tree-font-family: var(--font-mono);
+		--json-tree-font-size: 0.875rem;
+		--json-tree-li-line-height: 1.5;
+		--json-tree-property-color: var(--color-base-content);
+		--json-tree-string-color: var(--color-primary);
+		--json-tree-symbol-color: var(--color-primary);
+		--json-tree-regex-color: var(--color-primary);
+		--json-tree-number-color: var(--color-secondary);
+		--json-tree-boolean-color: var(--color-secondary);
+		--json-tree-function-color: var(--color-secondary);
+		--json-tree-label-color: var(--color-accent);
+		--json-tree-arrow-color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+		--json-tree-operator-color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+		--json-tree-null-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+		--json-tree-undefined-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+		--json-tree-date-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+	}
 </style>

@@ -5,7 +5,7 @@
 </script>
 
 <section aria-labelledby="home-title">
-	<p class="font-mono text-sm text-base-content/70">
+	<p class="font-mono text-sm text-base-content/75">
 		<span class="text-primary">~/utile.space</span> $ ls
 	</p>
 	<h1 id="home-title" class="mt-2 font-mono text-2xl font-semibold sm:text-3xl">

@@ -28,38 +28,24 @@
 	});
 </script>
 
-<Header
-	title="Generate UUIDs"
-	subtitle="Use this page to generate UUIDs of the version you want."
-/>
+<Header title="Generate UUIDs" subtitle="Generate a UUID of the version you want." />
 
-<p>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateUUIDv1}>
-		Generate v1
-	</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateUUIDv4}>
-		Generate v4
-	</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateUUIDv7}>
-		Generate v7
-	</button>
-	<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
-		Copy
-	</button>
-</p>
+<div class="flex flex-wrap gap-2">
+	<button class="btn btn-primary" onclick={generateUUIDv1}>Generate v1</button>
+	<button class="btn btn-primary" onclick={generateUUIDv4}>Generate v4</button>
+	<button class="btn btn-primary" onclick={generateUUIDv7}>Generate v7</button>
+</div>
 
 {#if output}
-	<p>{output}</p>
-{:else}
-	<p>&nbsp;</p>
+	<section class="mt-6" aria-live="polite">
+		<h2 class="font-mono text-sm font-semibold text-base-content/75">Result</h2>
+		<output
+			class="mt-2 block rounded-box border border-base-300 bg-base-200 p-4 font-mono break-all"
+		>
+			{output}
+		</output>
+		<button class="btn btn-outline btn-sm mt-3" use:copy={{ text: output, onCopy: () => copied() }}>
+			Copy
+		</button>
+	</section>
 {/if}
-
-<style>
-	button.grey {
-		background-color: #dcdcdc;
-	}
-
-	button.grey:hover {
-		background-color: #e2e2e2;
-	}
-</style>

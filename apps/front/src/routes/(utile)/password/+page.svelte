@@ -37,29 +37,20 @@
 
 <Header
 	title="Password Generator"
-	subtitle="Use this page to generate password on client side (only)."
+	subtitle="20 random printable characters, generated in your browser only."
 />
 
-{#if password}
-	<p id="result">{password}</p>
-{:else}
-	<p>&nbsp;</p>
-{/if}
+<output
+	id="result"
+	class="block rounded-box border border-base-300 bg-base-200 p-4 font-mono text-lg break-all"
+	aria-live="polite"
+>
+	{password || '\u00a0'}
+</output>
 
-<p>
-	<button class="w3-button w3-round grey" use:copy={{ text: password, onCopy: () => copied() }}>
+<div class="mt-4 flex flex-wrap gap-2">
+	<button class="btn btn-primary" onclick={generatePassword}>Generate</button>
+	<button class="btn btn-outline" use:copy={{ text: password, onCopy: () => copied() }}>
 		Copy
 	</button>
-
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generatePassword}>Generate</button>
-</p>
-
-<style>
-	button.grey {
-		background-color: #dcdcdc;
-	}
-
-	button.grey:hover {
-		background-color: #e2e2e2;
-	}
-</style>
+</div>

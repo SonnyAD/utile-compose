@@ -16,33 +16,30 @@
 	};
 </script>
 
-<Header title="Color Picker" subtitle="Pick a color and accessibility evalutation" />
+<Header title="Color Picker" subtitle="Pick a color and check its contrast with text." />
 
-<ColorPicker
-	components={a11yComponents}
-	bind:hex
-	isAlpha
-	a11yColors={[
-		{ textHex: '#FFF', reverse: true, placeholder: 'white text' },
-		{ textHex: '#000', reverse: true, placeholder: 'black text' },
-		{ bgHex: '#FFF', placeholder: 'title', size: 'large' },
-		{ bgHex: '#7F7F7F', placeholder: 'button' }
-	]}
-	isDialog={false}
-/>
+<div class="color-picker max-w-md">
+	<ColorPicker
+		components={a11yComponents}
+		bind:hex
+		isAlpha
+		a11yColors={[
+			{ textHex: '#FFF', reverse: true, placeholder: 'white text' },
+			{ textHex: '#000', reverse: true, placeholder: 'black text' },
+			{ bgHex: '#FFF', placeholder: 'title', size: 'large' },
+			{ bgHex: '#7F7F7F', placeholder: 'button' }
+		]}
+		isDialog={false}
+	/>
+</div>
 
-<p>
-	<button class="w3-button w3-round grey" use:copy={{ text: hex, onCopy: () => copied() }}>
-		Copy Hex
-	</button>
-</p>
+<button class="btn btn-outline mt-4" use:copy={{ text: hex ?? '', onCopy: () => copied() }}>
+	Copy Hex
+</button>
 
 <style>
-	button.grey {
-		background-color: #dcdcdc;
-	}
-
-	button.grey:hover {
-		background-color: #e2e2e2;
+	/* The picker brings its own light styles; keep it readable on the dark theme too */
+	.color-picker {
+		color: #1f1d1b;
 	}
 </style>

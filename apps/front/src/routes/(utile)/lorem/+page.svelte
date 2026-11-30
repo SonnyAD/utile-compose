@@ -77,7 +77,7 @@
 	}
 
 	const copied = () => {
-		notifier.success('Password copied to clipboard!');
+		notifier.success('Text copied to clipboard!');
 	};
 
 	onMount(() => {
@@ -85,32 +85,13 @@
 	});
 </script>
 
-<Header
-	title="Lorem Ipsum"
-	subtitle="Use this page to generate lorem ipsum strings and paragraphs."
-/>
+<Header title="Lorem Ipsum" subtitle="Generate a paragraph of lorem ipsum." />
 
-<p>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={generateLoremIpsum}>
-		Generate
-	</button>
-	<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
-		Copy
-	</button>
+<div class="flex flex-wrap gap-2">
+	<button class="btn btn-primary" onclick={generateLoremIpsum}>Generate</button>
+	<button class="btn btn-outline" use:copy={{ text: output, onCopy: () => copied() }}>Copy</button>
+</div>
+
+<p class="mt-6 max-w-prose rounded-box border border-base-300 bg-base-200 p-4 leading-relaxed">
+	{output || '\u00a0'}
 </p>
-
-{#if output}
-	<p>{output}</p>
-{:else}
-	<p>&nbsp;</p>
-{/if}
-
-<style>
-	button.grey {
-		background-color: #dcdcdc;
-	}
-
-	button.grey:hover {
-		background-color: #e2e2e2;
-	}
-</style>

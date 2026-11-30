@@ -49,37 +49,28 @@
 	};
 </script>
 
-<Header title="Timestamp" subtitle="Convert timestamp to date and vice-versa" />
+<Header title="Timestamp" subtitle="Convert a Unix timestamp to a date, and back." />
 
-<textarea bind:value={input} class="w3-block" rows="5"></textarea>
+<label class="block max-w-3xl">
+	<span class="mb-1 block text-sm text-base-content/75">Timestamp or date</span>
+	<textarea bind:value={input} class="textarea w-full font-mono" rows="3"></textarea>
+</label>
 
-<p>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={convertTimestamp}>To Date</button>
-	<button class="w3-button w3-ripple w3-theme w3-round" onclick={convertDateToTimestamp}>
-		To Timestamp
-	</button>
-</p>
+<div class="mt-3 flex flex-wrap gap-2">
+	<button class="btn btn-primary" onclick={convertTimestamp}>To Date</button>
+	<button class="btn btn-primary" onclick={convertDateToTimestamp}>To Timestamp</button>
+</div>
 
 {#if output}
-	<h3>Result</h3>
-	<blockquote>
-		<p>{output}</p>
-		<p>
-			<button class="w3-button w3-round grey" use:copy={{ text: output, onCopy: () => copied() }}>
-				Copy
-			</button>
-		</p>
-	</blockquote>
-{:else}
-	<p>&nbsp;</p>
+	<section class="mt-6" aria-live="polite">
+		<h2 class="font-mono text-sm font-semibold text-base-content/75">Result</h2>
+		<output
+			class="mt-2 block rounded-box border border-base-300 bg-base-200 p-4 font-mono break-all"
+		>
+			{output}
+		</output>
+		<button class="btn btn-outline btn-sm mt-3" use:copy={{ text: output, onCopy: () => copied() }}>
+			Copy
+		</button>
+	</section>
 {/if}
-
-<style>
-	button.grey {
-		background-color: #dcdcdc;
-	}
-
-	button.grey:hover {
-		background-color: #e2e2e2;
-	}
-</style>
