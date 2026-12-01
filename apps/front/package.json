@@ -40,7 +40,7 @@
 		"svelte-copy": "^2.0.0",
 		"svelte-fa": "^4.0.3",
 		"tailwindcss": "^4.3.5",
-		"typescript": "^6.0.0",
+		"typescript": "^7.0.2",
 		"uuid": "^14.0.3",
 		"vite": "^8.4.0",
 		"vitest": "^5.1.2"
