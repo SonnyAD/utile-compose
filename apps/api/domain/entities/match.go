@@ -2,11 +2,19 @@ package entities
 
 import (
 	"errors"
-	"math/rand"
+	"time"
 )
 
 const (
-	commitmentSize = 100
+	gridSize       = 10
+	commitmentSize = gridSize * gridSize
+)
+
+var (
+	ErrCellOutOfGrid  = errors.New("cell out of the grid")
+	ErrUnknownPlayer  = errors.New("unknown player")
+	ErrAlreadyInMatch = errors.New("cannot reassign a player")
+	ErrPlayYourself   = errors.New("cannot play against yourself")
 )
 
 type MatchedPlayer struct {
@@ -22,72 +30,69 @@ func NewMatchedPlayer(playerID string) *MatchedPlayer {
 }
 
 func (mp *MatchedPlayer) IsPlayerReady() bool {
+	if mp == nil {
+		return false
+	}
+
 	for _, commitment := range mp.commitments {
 		if commitment == "" {
 			return false
 		}
 	}
-	return len(mp.commitments) == 100
+	return len(mp.commitments) == commitmentSize
 }
 
 type Match struct {
-	players     []*MatchedPlayer
-	matchOver   bool
-	player1Turn bool
-	turn        int
+	players      []*MatchedPlayer
+	player1Turn  bool
+	lastActivity time.Time
+}
+
+// CellIndex turns 1-based grid coordinates into a commitment index.
+func CellIndex(x int, y int) (int, error) {
+	if x < 1 || x > gridSize || y < 1 || y > gridSize {
+		return 0, ErrCellOutOfGrid
+	}
+	return (x - 1) + (y-1)*gridSize, nil
 }
 
 func (m *Match) PlayerCommit(playerID string, commit string, index int) error {
+	if index < 0 || index >= commitmentSize {
+		return ErrCellOutOfGrid
+	}
+
 	for _, player := range m.players {
-		if player.playerID == playerID {
+		if player != nil && player.playerID == playerID {
 			player.commitments[index] = commit
 			return nil
 		}
 	}
 
-	return errors.New("unknown player")
-}
-
-func (m *Match) HasPlayer1Won() bool {
-	return m.matchOver && m.player1Turn
-}
-
-func (m *Match) HasPlayer2Won() bool {
-	return m.matchOver && !m.player1Turn
+	return ErrUnknownPlayer
 }
 
 func (m *Match) IsPendingPlayer() bool {
 	return m.players[1] == nil
 }
 
-func (m *Match) Player2Join(player2 string) error {
+func (m *Match) Player2Join(player2 string, now time.Time) error {
 	if !m.IsPendingPlayer() {
-		return errors.New("cannot reassign a player")
+		return ErrAlreadyInMatch
 	}
 	if m.players[0].playerID == player2 {
-		return errors.New("cannot play against yourself")
+		return ErrPlayYourself
 	}
 	m.players[1] = NewMatchedPlayer(player2)
+	m.lastActivity = now
 	return nil
 }
 
-func NewPendingMatch(player1ID string) *Match {
-	player1 := NewMatchedPlayer(player1ID)
+// NewPendingMatch opens a match waiting for a second player.
+// player1Turn says who shoots first, drawn by the caller.
+func NewPendingMatch(player1ID string, player1Turn bool, now time.Time) *Match {
 	return &Match{
-		players:     []*MatchedPlayer{player1, nil},
-		matchOver:   false,
-		player1Turn: rand.Intn(2) == 1, // randomly decide on whose turn
-		turn:        1,
-	}
-}
-
-func NewMatch(player1ID string, player2ID string) *Match {
-	player1 := NewMatchedPlayer(player1ID)
-	player2 := NewMatchedPlayer(player2ID)
-	return &Match{
-		players:     []*MatchedPlayer{player1, player2},
-		matchOver:   false,
-		player1Turn: rand.Intn(2) == 1, // randomly decide on whose turn
-		turn:        1,
+		players:      []*MatchedPlayer{NewMatchedPlayer(player1ID), nil},
+		player1Turn:  player1Turn,
+		lastActivity: now,
 	}
 }
