@@ -27,6 +27,11 @@ linters:
       - path: _test\.go
         linters:
           - goconst
+      # Message and field names stay literal so the code reads like
+      # docs/battleships-protocol.md.
+      - path: domain/battleships/hub\.go
+        linters:
+          - goconst
     paths:
       - third_party$
       - builtin$
