@@ -8,7 +8,7 @@
 
 - [Svelte](https://svelte.dev/)
 - [SvelteKit](https://kit.svelte.dev/)
-- [Fabricjs](http://fabricjs.com)
+- [Tailwind CSS](https://tailwindcss.com/) and [daisyUI](https://daisyui.com/)
 
 ## Developing or running locally
 

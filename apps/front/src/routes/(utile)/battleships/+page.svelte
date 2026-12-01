@@ -1,1072 +1,863 @@
 <script>
 	import Header from '#lib/components/Header.svelte';
-	import { gridSize, cellSize } from '#lib/battleships/constants.js';
-	import { API_URL, DEBUG } from '#lib/Env.js';
-	import { startWebsocket } from '#lib/battleships/websocket.js';
-	import { getPlayerId } from '#lib/battleships/playerId.js';
+	import Board from '#lib/battleships/Board.svelte';
+	import {
+		CELLS,
+		FLEET_SIZE,
+		boardOf,
+		cellIndex,
+		cellName,
+		placementsFromBoard,
+		randomFleet,
+		randomInt,
+		shipById
+	} from '#lib/battleships/rules.js';
+	import { commitBoard } from '#lib/battleships/commitment.js';
+	import { createComputer } from '#lib/battleships/computer.js';
+	import { connect } from '#lib/battleships/online.js';
 	import { settings } from '#lib/battleships/playerSettings.js';
-	import { gameState, GameState } from '#lib/battleships/gameState.js';
-	import { generateCommitment } from '#lib/sha256.js';
-	import { clamp } from '#lib/mathutils.js';
-	import { onMount } from 'svelte';
+	import { API_URL, DEBUG } from '#lib/Env.js';
 	import { notifier } from '#lib/notifications/index.js';
-	import { fabric } from 'fabric';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
 
-	/**
-	 * @type {number}
-	 */
-	let canvasWidth = $state(0);
+	/** @typedef {import('#lib/battleships/rules.js').Placement} Placement */
 
-	/**
-	 * @type {any}
-	 */
-	let myCanvas;
+	const STORAGE_KEY = 'battleships';
+	const COMPUTER_DELAY = 700;
+	const EMOJIS = ['😜', '🫡', '😵', '🤯', '🫣', '🛟'];
 
-	/**
-	 * @type {any}
-	 */
-	let opponentCanvas;
-
-	/**
-	 * @type {any[]}
-	 */
-	let ships = [];
-
-	/**
-	 * @type {any}
-	 */
-	let gridCursor;
-
-	/**
-	 * @type {any}
-	 */
-	let opponentGridCursor;
-
-	/**
-	 * @type {Promise<any> | undefined}
-	 */
-	let stats = $state();
-
-	/**
-	 * @type {WebSocket}
-	 */
-	let websocket;
-	let connected = $state(false);
-
-	/**
-	 * @param {{ left?: number; top?: number; set?: (arg0: string, arg1: boolean) => void; selectable?: boolean; evented?: boolean; _setOriginToCenter?: () => void; animate?: any; angle?: any; }} obj
-	 */
-	function animate(obj) {
-		obj.animate(
-			{ angle: 360 },
-			{
-				duration: 3000,
-				onComplete: function () {
-					obj.angle = 0;
-					animate(obj);
-				},
-				onChange: opponentCanvas.renderAll.bind(opponentCanvas),
-				easing: function (
-					/** @type {number} */ t,
-					/** @type {number} */ b,
-					/** @type {number} */ c,
-					/** @type {number} */ d
-				) {
-					return (2 * c * t) / d + b;
-				}
-			}
-		);
+	function freshGame() {
+		return {
+			/** @type {null | 'computer' | 'online'} */
+			mode: null,
+			/** @type {'lobby' | 'waiting' | 'placing' | 'battle' | 'reveal' | 'over'} */
+			phase: 'lobby',
+			/** @type {Placement[]} */
+			placements: randomFleet(),
+			/** @type {string[] | null} salts of my sealed board (online) */
+			salts: null,
+			committed: false,
+			/** @type {string | null} */
+			matchId: null,
+			private: false,
+			opponentJoined: false,
+			opponentReady: false,
+			opponentOnline: true,
+			/** The server has the match but this browser lost its sealed board. */
+			orphan: false,
+			yourTurn: false,
+			awaiting: false,
+			/** @type {(null | 'hit' | 'miss' | 'pending')[]} my shots on the opponent */
+			targetMarks: new Array(CELLS).fill(null),
+			/** @type {(null | 'hit' | 'miss')[]} the opponent's shots on me */
+			homeMarks: new Array(CELLS).fill(null),
+			/** @type {string[]} */
+			sunkByMe: [],
+			/** @type {string[]} */
+			sunkByThem: [],
+			/** @type {string[]} newest first */
+			log: [],
+			/** @type {null | { winner: 'you' | 'opponent' | 'nobody', reason: string }} */
+			result: null,
+			/** @type {Placement[]} */
+			opponentShips: [],
+			/** @type {null | { placements: Placement[], ai: any }} */
+			computer: null
+		};
 	}
 
-	async function getStats() {
-		let res;
+	function load() {
 		try {
-			res = await fetch(API_URL + '/battleships/stats', {
-				method: 'GET',
-				headers: {
-					Accept: 'application/json'
-				}
-			});
-
-			return res.json();
+			localStorage.removeItem('gameState'); // the v1 game
+			const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+			if (saved && Array.isArray(saved.placements)) return { ...freshGame(), ...saved };
 		} catch {
-			return res;
+			// No storage, or a broken save: start over.
 		}
+		return freshGame();
 	}
 
-	let assets = [
-		{
-			url: '/carrier.svg'
-		},
-		{
-			url: '/battleship.svg'
-		},
-		{
-			url: '/destroyer.svg'
-		},
-		{
-			url: '/submarine.svg'
-		},
-		{
-			url: '/patrol.svg'
-		}
-	];
-
-	onMount(() => {
-		// Prepare Both Canvas
-		opponentCanvas = drawCanvas('opponent');
-		myCanvas = drawCanvas('mine');
-
-		myCanvas.on({
-			'object:moving': function (
-				/** @type {{ target: { width?: any; angle: any; left?: any; top?: any; }; }} */ e
-			) {
-				if (gridCursor.opacity == 0) {
-					gridCursor.opacity = 0.5;
-					gridCursor.set('width', e.target.width);
-					gridCursor.angle = e.target.angle;
-				}
-
-				if (isHorizontal(e.target)) {
-					gridCursor.left = clamp(
-						Math.round(e.target.left / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize - e.target.width + cellSize
-					);
-					gridCursor.top = clamp(
-						Math.round(e.target.top / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize
-					);
-				} else {
-					gridCursor.left = clamp(
-						Math.round(e.target.left / cellSize) * cellSize,
-						2 * cellSize,
-						cellSize * gridSize + cellSize
-					);
-					gridCursor.top = clamp(
-						Math.round(e.target.top / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize - e.target.width + cellSize
-					);
-				}
-
-				if (!testRectInsideGrid(gridCursor, gridSize, cellSize)) {
-					gridCursor.set('fill', '#c7121f');
-					console.log('outside');
-				} else {
-					gridCursor.set('fill', '#32a797');
-					console.log('inside');
-				}
-			},
-			'object:modified': function (
-				/** @type {{ target: { left?: any; width?: any; top?: any; setCoords?: any; angle?: number; }; }} */ e
-			) {
-				gridCursor.opacity = 0;
-
-				// @ts-ignore
-				const horizontal = isHorizontal(e.target);
-
-				if (horizontal) {
-					e.target.left = clamp(
-						Math.round(e.target.left / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize - e.target.width + cellSize
-					);
-					e.target.top = clamp(
-						Math.round(e.target.top / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize
-					);
-				} else {
-					e.target.left = clamp(
-						Math.round(e.target.left / cellSize) * cellSize,
-						2 * cellSize,
-						cellSize * gridSize + cellSize
-					);
-					e.target.top = clamp(
-						Math.round(e.target.top / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize - e.target.width + cellSize
-					);
-				}
-
-				e.target.setCoords();
-
-				const cell = pointToGridCell({
-					x: e.target.left + (horizontal ? 0 : -cellSize),
-					y: e.target.top
-				});
-
-				if (cell) {
-					snapshotShipsPosition();
-					// @ts-ignore
-					gameState.positionShip(e.target.customID, cell.x, cell.y, horizontal);
-				}
-			},
-			'mouse:dblclick': function (/** @type {{ pointer: any; }} */ e) {
-				if (
-					$gameState.gameState != GameState.Positioning &&
-					$gameState.gameState != GameState.Positioned
-				)
-					return;
-
-				for (var i = 0; i < ships.length; i++) {
-					if (ships[i].containsPoint(e.pointer)) {
-						toggleShip(ships[i], cellSize);
-						myCanvas.renderAll();
-
-						const horizontal = isHorizontal(ships[i]);
-						const cell = pointToGridCell({
-							x: ships[i].left + (horizontal ? 0 : -cellSize),
-							y: ships[i].top
-						});
-
-						if (cell) {
-							snapshotShipsPosition();
-							gameState.positionShip(ships[i].customID, cell.x, cell.y, horizontal);
-						}
-
-						break;
-					}
-				}
-			}
-		});
-
-		// My Grid Cursor
-		gridCursor = makeCursor(cellSize, '#32a797');
-		myCanvas.add(gridCursor);
-
-		// Load ships assets and nest them in a group to be able to scale them properly
-		for (let i = 0; i < assets.length; i++) {
-			// @ts-ignore
-			fabric.loadSVGFromURL(
-				assets[i].url,
-				function (/** @type {any} */ objects, /** @type {any} */ options) {
-					const svg = fabric.util.groupSVGElements(objects, options);
-
-					let g = new fabric.Group([], {
-						width: (svg.width / svg.height) * cellSize,
-						height: cellSize
-					});
-
-					svg.scaleToWidth(g.width);
-
-					g.addWithUpdate(svg);
-
-					ships[i] = g;
-					console.log('Loaded ' + assets[i].url);
-
-					if ($gameState.myShips[i]) {
-						dropShip(
-							i,
-							$gameState.myShips[i].x,
-							$gameState.myShips[i].y,
-							$gameState.myShips[i].isHorizontal
-						);
-					} else if ($gameState.gameState == GameState.Positioning) {
-						dropShip(i);
-					}
-				}
-			);
-		}
-
-		// @ts-ignore
-		fabric.loadSVGFromURL(
-			'/red_radar_bg.svg',
-			function (/** @type {any} */ objects, /** @type {any} */ options) {
-				// @ts-ignore
-				var obj = fabric.util.groupSVGElements(objects, options);
-				obj.left = (gridSize + 1) * cellSize + 10;
-				obj.top = cellSize;
-
-				obj.selectable = false;
-				obj.evented = false;
-
-				opponentCanvas.add(obj);
-			}
-		);
-
-		// @ts-ignore
-		fabric.Image.fromURL(
-			'/red_radar_fg.png',
-			function (
-				/** @type {{ left: number; top: number; set: (arg0: string, arg1: boolean) => void; selectable: boolean; evented: boolean; _setOriginToCenter: () => void; }} */ obj
-			) {
-				obj.left = (gridSize + 1) * cellSize + 10;
-				obj.top = cellSize;
-				obj.set('centeredRotation', true);
-				obj.selectable = false;
-				obj.evented = false;
-
-				obj._setOriginToCenter();
-
-				opponentCanvas.add(obj);
-				animate(obj);
-			}
-		);
-
-		opponentGridCursor = makeCursor(cellSize, '#32a797');
-		opponentCanvas.add(opponentGridCursor);
-
-		websocket = startWebsocket(signIn, parseCommand, connectionLost);
-
-		stats = getStats();
-	});
+	let game = $state(freshGame());
+	let loaded = $state(false);
+	let connected = $state(false);
+	let replaced = $state(false);
+	/** @type {number | null} */
+	let selected = $state(null);
+	/** @type {Promise<any> | undefined} */
+	let stats = $state();
+	/** @type {string | null} an invite to join once connected */
+	let invite = null;
+	/** @type {ReturnType<typeof connect> | undefined} */
+	let server;
+	/** @type {ReturnType<typeof createComputer> | undefined} */
+	let ai;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let computerTimer;
 
 	$effect(() => {
-		const statsInterval = setInterval(() => {
-			stats = getStats();
-		}, 5000);
-		return () => clearInterval(statsInterval);
+		const snapshot = JSON.stringify($state.snapshot(game));
+		if (!loaded) return;
+		try {
+			localStorage.setItem(STORAGE_KEY, snapshot);
+		} catch {
+			// Private mode or full storage: the game still works, without resuming.
+		}
 	});
 
-	async function signIn() {
-		websocket.send('signin ' + getPlayerId());
-		connected = true;
-	}
+	onMount(() => {
+		game = load();
+		loaded = true;
 
-	async function connectionLost() {
-		connected = false;
-	}
-
-	/**
-	 * @param {string} line
-	 */
-	async function parseCommand(line) {
-		const re = new RegExp(
-			/^(turn|shot|hit|miss|sink|prove|proof|gaveup|receive|joined|youjoined|commit|battlestart|lose)(\s+([0-9a-f-]*))?(\s+([0-9]+,[0-9]+))?(\s+(.))?$/gu
-		);
-		const matches = [...line.matchAll(re)][0];
-
-		if (matches) {
-			const command = matches[1].toString();
-			const commitment = matches[3];
-			const cell = stringToCell(matches[5]);
-
-			if (command == 'shot') {
-				// @ts-ignore
-				receiveShot(cell);
-				// @ts-ignore
-				if ($gameState.myBoard[cell.x - 1][cell.y - 1] == 0) {
-					websocket.send('miss ' + matches[5]);
-					// @ts-ignore
-				} else if ($gameState.myBoard[cell.x - 1][cell.y - 1] == 1) {
-					websocket.send('hit ' + matches[5]);
-					gameState.decreaseHp();
-
-					if ($gameState.hp == 0) {
-						websocket.send('lose');
-						gameState.endMatch();
-						notifier.danger('You lose. RIP Commander!', 10000);
-					}
-				}
-			} else if (command == 'gaveup') {
-				notifier.success(
-					'You won the battle, Commander. The opponent is retreating! Congratulations',
-					10000
-				);
-				gameState.endMatch();
-			} else if (command == 'lose') {
-				notifier.success(
-					'You won the battle, Commander. The opponent has been annihilated! Congratulations',
-					10000
-				);
-				gameState.endMatch();
-			} else if (command == 'receive' && !$settings.opponentMuted) {
-				notifier.info('Opponent sent you: ' + matches[7].toString(), 5000);
-			} else if (command == 'joined') {
-				notifier.danger('An opponent joined you! Good luck, commander.', 5000);
-				gameState.opponentJoin();
-			} else if (command == 'youjoined') {
-				notifier.danger('You joined a mighty opponent!', 5000);
-				gameState.joinMatch(null);
-			} else if (command == 'turn') {
-				if (DEBUG) console.log('YOUR TURN!!');
-				gameState.newTurn();
-				opponentGridCursor.opacity = 0.5;
-			} else if (command == 'battlestart') {
-				if (DEBUG) console.log($gameState.opponentCommitments);
-			} else if (command == 'commit') {
-				// @ts-ignore
-				gameState.recordOpponentCommitment(cell.x, cell.y, commitment);
-				// @ts-ignore
-				if (DEBUG) console.log(`opponentCommitments[${cell.x - 1}][${cell.y - 1}] = ${commitment}`);
-			} else if (command == 'prove') {
-				// @ts-ignore
-				const proof = getProof(cell);
-				websocket.send('proof ' + proof + ' ' + matches[5]);
-			} else if (command == 'proof') {
-				// @ts-ignore
-				await verifyProof(cell, commitment);
-			} else if (command == 'miss') {
-				// @ts-ignore
-				fabric.loadSVGFromURL(
-					'/miss.svg',
-					function (/** @type {any} */ objects, /** @type {any} */ options) {
-						const obj = fabric.util.groupSVGElements(objects, options);
-
-						let g = new fabric.Group([], {
-							width: cellSize,
-							height: cellSize
-						});
-
-						obj.scaleToWidth(g.width);
-
-						g.addWithUpdate(obj);
-
-						// @ts-ignore
-						g.left = cell.x * cellSize;
-						// @ts-ignore
-						g.top = cell.y * cellSize;
-
-						g.selectable = false;
-						g.evented = false;
-
-						// @ts-ignore
-						opponentCanvas.remove($gameState.opponentBoard[cell.x - 1][cell.y - 1]);
-						opponentCanvas.add(g);
-						// @ts-ignore
-						gameState.recordOpponentResult(cell.x, cell.y, g);
-					}
-				);
-				websocket.send('prove ' + matches[5]);
-			} else if (command == 'hit') {
-				// @ts-ignore
-				fabric.loadSVGFromURL(
-					'/hit.svg',
-					function (/** @type {any} */ objects, /** @type {any} */ options) {
-						const obj = fabric.util.groupSVGElements(objects, options);
-
-						let g = new fabric.Group([], {
-							width: cellSize,
-							height: cellSize
-						});
-
-						obj.scaleToWidth(g.width);
-
-						g.addWithUpdate(obj);
-
-						// @ts-ignore
-						g.left = cell.x * cellSize;
-						// @ts-ignore
-						g.top = cell.y * cellSize;
-
-						g.selectable = false;
-						g.evented = false;
-
-						// @ts-ignore
-						opponentCanvas.remove($gameState.opponentBoard[cell.x - 1][cell.y - 1]);
-						opponentCanvas.add(g);
-						// @ts-ignore
-						gameState.recordOpponentResult(cell.x, cell.y, g);
-					}
-				);
-				websocket.send('prove ' + matches[5]);
-			}
-		}
-	}
-
-	/**
-	 * @param {string} str
-	 * @returns {{x: number, y: number}|null}
-	 */
-	function stringToCell(str) {
-		if (!str) return null;
-
-		const s = str.split(',');
-		if (s.length != 2) return null;
-
-		return { x: parseInt(s[0]), y: parseInt(s[1]) };
-	}
-
-	/**
-	 * @param {string} id
-	 */
-	function drawCanvas(id) {
-		// @ts-ignore
-		const canvas = new fabric.Canvas(id);
-		canvas.hoverCursor = 'pointer';
-		canvas.selection = false;
-		canvas.targetFindTolerance = 2;
-
-		let canvasHeight = ((canvasWidth - 10) * 600) / 800;
-
-		canvas.setDimensions({ width: canvasWidth - 10, height: canvasHeight });
-		makeGrid({ x: 0, y: 0 }, gridSize, cellSize, canvas);
-
-		return canvas;
-	}
-
-	/**
-	 * @param {{ x: any; y: any; }} coords
-	 * @param {number} gridSize
-	 * @param {number} cellSize
-	 * @param {{ add: (arg0: any) => void; }} canvas
-	 */
-	function makeGrid(coords, gridSize, cellSize, canvas) {
-		let lines = [];
-
-		// Drawing vertical lines
-		for (var x = 1; x <= gridSize + 1; x += 1) {
-			lines.push(
-				makeLine([
-					coords.x + x * cellSize,
-					coords.y + cellSize,
-					coords.x + x * cellSize,
-					coords.y + gridSize * cellSize + cellSize
-				])
-			);
+		if (game.mode === 'computer' && game.computer) {
+			ai = createComputer(game.computer.ai);
+			if (game.phase === 'battle' && !game.yourTurn)
+				computerTimer = setTimeout(computerFire, COMPUTER_DELAY);
 		}
 
-		// Drawing horizontal lines
-		for (var y = 1; y <= gridSize + 1; y += 1) {
-			lines.push(
-				makeLine([
-					coords.x + cellSize,
-					coords.y + y * cellSize,
-					coords.x + gridSize * cellSize + cellSize,
-					coords.y + y * cellSize
-				])
-			);
-		}
+		// Read the invite, then drop it from the address bar so a reload does not reuse it.
+		invite = page.url.searchParams.get('match');
+		if (invite) replaceState(resolve('/(utile)/battleships'), {});
 
-		// @ts-ignore
-		canvas.add(...lines);
-
-		// A - J
-		const letters = 'ABCDEFGHIJ';
-		for (var z = 0; z < gridSize; z += 1) {
-			canvas.add(
-				// @ts-ignore
-				new fabric.Text(letters.charAt(z), {
-					fontFamily: 'monospace',
-					fontSize: 14,
-					top: cellSize + coords.y + z * cellSize + cellSize / 2 - 7,
-					left: coords.x + cellSize / 2,
-					selectable: false,
-					evented: false,
-					hasControls: false,
-					hasBorders: false
-				})
-			);
-		}
-
-		// 1 - 10
-		for (var a = 1; a <= gridSize; a += 1) {
-			canvas.add(
-				// @ts-ignore
-				new fabric.Text(a.toString(), {
-					fontFamily: 'monospace',
-					fontSize: 14,
-					top: coords.y + cellSize / 2,
-					left: cellSize + coords.x + (a - 1) * cellSize + cellSize / 2 - 5,
-					selectable: false,
-					evented: false,
-					hasControls: false,
-					hasBorders: false
-				})
-			);
-		}
-	}
-
-	/**
-	 * @param {{ angle: number; left: number; top: number; height: any; width: any; }} rect
-	 * @param {number} gridSize
-	 * @param {number} cellSize
-	 */
-	function testRectInsideGrid(rect, gridSize, cellSize) {
-		if (rect.angle == 0)
-			return (
-				rect.left >= cellSize &&
-				rect.top >= cellSize &&
-				rect.top + rect.height <= (gridSize + 1) * cellSize &&
-				rect.left + rect.width <= (gridSize + 1) * cellSize
-			);
-		else
-			return (
-				rect.left >= 2 * cellSize &&
-				rect.top >= cellSize &&
-				rect.left <= (gridSize + 1) * cellSize &&
-				rect.top + rect.width <= (gridSize + 1) * cellSize
-			);
-	}
-
-	/**
-	 * @param {any[]} coords
-	 */
-	function makeLine(coords) {
-		// @ts-ignore
-		return new fabric.Line(coords, {
-			fill: 'black',
-			stroke: 'black',
-			strokeWidth: 1,
-			selectable: false,
-			evented: false
+		server = connect({
+			onMessage,
+			onStatus: (online) => (connected = online)
 		});
-	}
 
-	/**
-	 * @param {number} cellSize
-	 * @param {string} color
-	 */
-	function makeCursor(cellSize, color) {
-		// @ts-ignore
-		let cursor = new fabric.Rect({
-			left: cellSize,
-			top: cellSize,
-			fill: color,
-			width: cellSize,
-			height: cellSize,
-			evented: false,
-			selectable: false,
-			opacity: 0
+		stats = getStats();
+		const statsTimer = setInterval(() => {
+			if (game.phase === 'lobby') stats = getStats();
+		}, 10000);
+
+		return () => {
+			clearInterval(statsTimer);
+			clearTimeout(computerTimer);
+			server?.close();
+		};
+	});
+
+	async function getStats() {
+		const res = await fetch(API_URL + '/battleships/stats', {
+			headers: { Accept: 'application/json' }
 		});
-		cursor.perPixelTargetFind = true;
-		cursor.hasControls = cursor.hasBorders = false;
-		return cursor;
+		return res.json();
+	}
+
+	/** @param {string} line */
+	function log(line) {
+		game.log = [line, ...game.log].slice(0, 30);
+	}
+
+	const myBoard = $derived(boardOf(game.placements));
+	const hitsOnMe = $derived(game.homeMarks.filter((m) => m === 'hit').length);
+	const hitsByMe = $derived(game.targetMarks.filter((m) => m === 'hit').length);
+	const inMatch = $derived(game.phase !== 'lobby' && game.phase !== 'over');
+	const canPlace = $derived(
+		!game.committed &&
+			(game.phase === 'placing' || (game.phase === 'waiting' && game.matchId !== null))
+	);
+
+	// ---- Placing ----------------------------------------------------------
+
+	/** @param {Placement} placement */
+	function fits(placement) {
+		const others = game.placements.filter((p) => p.id !== placement.id);
+		return boardOf([...others, placement]) !== null;
+	}
+
+	/** @param {Placement} placement */
+	function setPlacement(placement) {
+		game.placements = game.placements.map((p) => (p.id === placement.id ? placement : p));
 	}
 
 	/**
-	 * @param {{ angle: number; left: number; setCoords: () => void; }} ship
-	 * @param {number} cellSize
+	 * Tap a ship to pick it, then tap the cell where its bow goes.
+	 * @param {number} x
+	 * @param {number} y
 	 */
-	function toggleShip(ship, cellSize) {
-		if (ship.angle == 0) {
-			ship.left = ship.left + cellSize;
-			ship.angle = 90;
+	function placeAt(x, y) {
+		const here = myBoard?.[cellIndex(x, y)] ?? 0;
+		if (here !== 0) {
+			selected = here === selected ? null : here;
+			return;
+		}
+		if (selected === null) return;
+
+		const current = game.placements.find((p) => p.id === selected);
+		const ship = shipById(selected);
+		if (!current || !ship) return;
+
+		// Keep the ship inside the grid when the bow is too close to the edge.
+		const limit = 10 - ship.length + 1;
+		const moved = {
+			...current,
+			x: current.vertical ? x : Math.min(x, limit),
+			y: current.vertical ? Math.min(y, limit) : y
+		};
+		if (fits(moved)) {
+			setPlacement(moved);
+			selected = null;
 		} else {
-			ship.left = ship.left - cellSize;
-			ship.angle = 0;
-		}
-
-		ship.setCoords();
-	}
-
-	function startNewGame() {
-		websocket.send('startgame');
-		gameState.newGame();
-		dropShips();
-
-		notifier.info(
-			'We are looking for an opponent for you. In the meantime you can place your ships...',
-			5000
-		);
-	}
-
-	function dropShips() {
-		for (let i = 0; i < ships.length; i++) {
-			dropShip(i);
+			notifier.warning(`The ${ship.name} does not fit there.`, 3000);
 		}
 	}
 
-	/**
-	 * @param {number} i
-	 * @param {number | undefined} [x]
-	 * @param {number | undefined} [y]
-	 * @param {boolean | undefined} [isHorizontal]
-	 */
-	function dropShip(i, x, y, isHorizontal) {
-		if (ships[i]) {
-			if (x) ships[i].left = (x + (isHorizontal ? 0 : 1)) * cellSize;
-			else ships[i].left = (gridSize + 1) * cellSize;
-			if (y) ships[i].top = y * cellSize;
-			else ships[i].top = (i + 1) * cellSize;
+	function rotate() {
+		const current = game.placements.find((p) => p.id === selected);
+		const ship = selected === null ? undefined : shipById(selected);
+		if (!current || !ship) return;
 
-			if (isHorizontal !== undefined && !isHorizontal) ships[i].angle = 90;
+		const limit = 10 - ship.length + 1;
+		const vertical = !current.vertical;
+		const rotated = {
+			...current,
+			vertical,
+			x: vertical ? current.x : Math.min(current.x, limit),
+			y: vertical ? Math.min(current.y, limit) : current.y
+		};
+		if (fits(rotated)) setPlacement(rotated);
+		else notifier.warning(`The ${ship.name} cannot turn here.`, 3000);
+	}
 
-			ships[i].customID = i;
-			ships[i].perPixelTargetFind = true;
-			ships[i].hasControls = ships[i].hasBorders = false;
+	function shuffle() {
+		game.placements = randomFleet();
+		selected = null;
+	}
+
+	// ---- Starting ---------------------------------------------------------
+
+	function backToMenu() {
+		clearTimeout(computerTimer);
+		const placements = game.placements;
+		game = freshGame();
+		game.placements = placements;
+		selected = null;
+		stats = getStats();
+	}
+
+	function playComputer() {
+		backToMenu();
+		game.mode = 'computer';
+		game.phase = 'placing';
+	}
+
+	function playOnline() {
+		backToMenu();
+		game.mode = 'online';
+		game.phase = 'waiting';
+		server?.send({ t: 'join' });
+	}
+
+	function inviteFriend() {
+		backToMenu();
+		game.mode = 'online';
+		game.phase = 'waiting';
+		server?.send({ t: 'create', private: true });
+	}
+
+	async function ready() {
+		selected = null;
+
+		if (game.mode === 'computer') {
+			const placements = randomFleet();
+			ai = createComputer();
+			game.computer = { placements, ai: ai.save() };
+			game.phase = 'battle';
+			game.yourTurn = randomInt(2) === 0;
+			log(
+				game.yourTurn
+					? 'Battle stations! You fire first.'
+					: 'Battle stations! The computer fires first.'
+			);
+			if (!game.yourTurn) computerTimer = setTimeout(computerFire, COMPUTER_DELAY);
+			return;
 		}
 
-		myCanvas.add(ships[i]);
-	}
-
-	function snapshotShipsPosition() {
-		for (var s = 0; s < ships.length; s++) {
-			const ship = ships[s];
-			const cell = pointToGridCell({
-				x: ship.left + (isHorizontal(ship) ? 0 : -cellSize),
-				y: ship.top
-			});
-			const width = shipIdToWidth(ship.customID);
-
-			if (width && cell && testRectInsideGrid(ship, gridSize, cellSize)) {
-				for (let i = 0; i < width; i++) {
-					if (isHorizontal(ship)) gameState.signalShip(cell.x + i, cell.y);
-					else gameState.signalShip(cell.x, cell.y + i);
-				}
-			}
-		}
-	}
-
-	/**
-	 * @param {Number} shipId
-	 */
-	function shipIdToWidth(shipId) {
-		const map = new Map(Object.entries({ ship0: 5, ship1: 4, ship2: 3, ship3: 3, ship4: 2 }));
-		return map.get('ship' + shipId.toString());
-	}
-
-	/**
-	 * @param {{ angle: number; }} ship
-	 */
-	function isHorizontal(ship) {
-		return ship.angle == 0;
-	}
-
-	function joinGame() {
-		gameState.openLobby();
-		gameState.joinMatch('random-id');
-
-		websocket.send('join');
-
-		dropShips();
-	}
-
-	/*function matchedAgainstAI() {
-		notifier.info('No opponent found. So we are matching you against our strongest AI!', 5000);
-	}*/
-
-	async function lockPositions() {
-		gameState.lockShips();
-
-		for (var i = 0; i < ships.length; i++) {
-			ships[i].selectable = ships[i].evented = false;
-			ships[i].setCoords();
-		}
-		myCanvas.renderAll();
-
-		opponentCanvas.on({
-			'mouse:down': function (/** @type {{ pointer: { x: number; y: number; }; }} */ e) {
-				if ($gameState.gameState != GameState.InGame || !$gameState.myTurn) return;
-
-				let cell = pointToGridCell(e.pointer);
-
-				if (cell && $gameState.opponentBoard[cell.x - 1][cell.y - 1] == null) {
-					// @ts-ignore
-					fabric.loadSVGFromURL(
-						'/pending.svg',
-						function (/** @type {any} */ objects, /** @type {any} */ options) {
-							const obj = fabric.util.groupSVGElements(objects, options);
-
-							let g = new fabric.Group([], {
-								width: cellSize,
-								height: cellSize
-							});
-
-							obj.scaleToWidth(g.width);
-
-							g.addWithUpdate(obj);
-							g.left = cell.x * cellSize;
-							g.top = cell.y * cellSize;
-
-							g.selectable = false;
-							g.evented = false;
-
-							opponentCanvas.add(g);
-							gameState.recordOpponentResult(cell.x, cell.y, g);
-						}
-					);
-
-					gameState.finishTurn();
-					opponentGridCursor.opacity = 0;
-
-					websocket.send('shoot ' + cell.x + ',' + cell.y);
-				}
-			},
-			'mouse:move': function (/** @type {{ pointer: { x: number; y: number; }; }} */ e) {
-				if ($gameState.myTurn) {
-					opponentGridCursor.left = clamp(
-						Math.floor(e.pointer.x / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize
-					);
-					opponentGridCursor.top = clamp(
-						Math.floor(e.pointer.y / cellSize) * cellSize,
-						cellSize,
-						cellSize * gridSize
-					);
-					opponentGridCursor.setCoords();
-					opponentCanvas.renderAll();
-				}
-			}
-		});
-
-		for (var x = 1; x <= 10; x++) {
-			for (var y = 1; y <= 10; y++) {
-				gameState.generateSalt(x, y);
-				const commit = await generateCommitment(
-					$gameState.myBoard[x - 1][y - 1],
-					$gameState.mySalts[x - 1][y - 1]
-				);
-				websocket.send('commit ' + commit + ' ' + x.toString() + ',' + y.toString());
-			}
-		}
-	}
-
-	/**
-	 * @param {{ x: any; y: any; }} cell
-	 */
-	function getProof(cell) {
-		return (
-			$gameState.myBoard[cell.x - 1][cell.y - 1].toString() +
-			$gameState.mySalts[cell.x - 1][cell.y - 1].toString()
-		);
-	}
-
-	/**
-	 * @param {{ x: any; y: any; }} cell
-	 * @param {string} proof
-	 */
-	async function verifyProof(cell, proof) {
-		// @ts-ignore
-		const computedCommit = await generateCommitment(proof.at(0), proof.substring(1));
-
-		console.log(cell);
-		console.log(
-			'CHECK: ' +
-				cell +
-				' ' +
-				proof.at(0) +
-				' ' +
-				proof.substring(1) +
-				' ' +
-				computedCommit +
-				', ' +
-				$gameState.opponentCommitments[cell.x - 1][cell.y - 1]
-		);
-
-		if (computedCommit != $gameState.opponentCommitments[cell.x - 1][cell.y - 1]) {
-			console.log('CHEATER detected!');
-		} else {
-			console.log('All good');
-		}
-	}
-
-	/**
-	 * @param {{ x: number; y: number; }} point
-	 */
-	function pointToGridCell(point) {
-		let xCell = Math.floor(point.x / cellSize);
-		let yCell = Math.floor(point.y / cellSize);
-
-		if (xCell <= 0 || xCell > gridSize || yCell <= 0 || yCell > gridSize) return null;
-
-		return { x: xCell, y: yCell };
-	}
-
-	function resetPositions() {
-		for (var i = 0; i < ships.length; i++) {
-			ships[i].left = (gridSize + 1) * cellSize;
-			ships[i].top = (parseInt(ships[i].customID) + 1) * cellSize;
-			ships[i].angle = 0;
-			ships[i].setCoords();
-		}
-		myCanvas.renderAll();
-		gameState.resetShipsPosition();
-	}
-
-	/**
-	 * @param {number} emojiIndex
-	 */
-	function sendEmoji(emojiIndex) {
-		const emojis = ['😜', '🫡', '😵', '🤯', '🫣', '🛟'];
-		websocket.send('emoji ' + emojis[emojiIndex]);
+		if (!myBoard || !game.opponentJoined) return;
+		const { salts, commitments } = await commitBoard(myBoard);
+		game.salts = salts;
+		game.committed = true;
+		server?.send({ t: 'commit', cells: commitments });
+		log('Fleet sealed: 100 commitments sent.');
 	}
 
 	function giveUp() {
-		gameState.endMatch();
-		gameState.reset();
-		websocket.send('giveup');
-
-		notifier.warning(
-			"You lose the battle, commander. But at least you saved your men's life. The war is not over yet.",
-			10000
-		);
+		if (game.mode === 'computer') {
+			clearTimeout(computerTimer);
+			finish('opponent', 'gaveup', game.computer?.placements ?? []);
+			return;
+		}
+		if (game.phase === 'waiting') {
+			server?.send({ t: 'leave' });
+			backToMenu();
+			return;
+		}
+		server?.send({ t: 'giveup' });
+		if (game.orphan) backToMenu();
 	}
 
 	/**
-	 * @param {{ x: number; y: number; }} cell
+	 * @param {'you' | 'opponent' | 'nobody'} winner
+	 * @param {string} reason
+	 * @param {Placement[]} opponentShips
 	 */
-	function receiveShot(cell) {
-		// @ts-ignore
-		fabric.loadSVGFromURL(
-			'/shot.svg',
-			function (/** @type {any} */ objects, /** @type {any} */ options) {
-				// @ts-ignore
-				var obj = fabric.util.groupSVGElements(objects, options);
-				obj.set('width', cellSize);
-				obj.set('height', cellSize);
-
-				obj.left = cell.x * cellSize;
-				obj.top = cell.y * cellSize;
-
-				obj.selectable = false;
-				obj.evented = false;
-
-				myCanvas.add(obj);
-				myCanvas.renderAll();
-			}
-		);
+	function finish(winner, reason, opponentShips) {
+		game.phase = 'over';
+		game.result = { winner, reason };
+		game.opponentShips = opponentShips;
+		game.yourTurn = false;
+		game.awaiting = false;
+		game.matchId = null;
+		game.salts = null;
+		log(resultText(winner, reason));
 	}
+
+	// ---- Battle -----------------------------------------------------------
+
+	/**
+	 * Marks a shot on a board and returns the ship it sank, if any.
+	 * @param {(null | 'hit' | 'miss' | 'pending')[]} marks
+	 * @param {number[]} board the defender's board
+	 * @param {number} i
+	 */
+	function markShot(marks, board, i) {
+		const id = board[i];
+		marks[i] = id ? 'hit' : 'miss';
+		if (!id) return null;
+		const sunk = board.every((v, k) => v !== id || marks[k] === 'hit');
+		return sunk ? (shipById(id)?.name ?? null) : null;
+	}
+
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 */
+	function fire(x, y) {
+		const i = cellIndex(x, y);
+		if (game.phase !== 'battle' || !game.yourTurn || game.awaiting || game.targetMarks[i]) return;
+
+		if (game.mode === 'online') {
+			game.awaiting = true;
+			game.targetMarks[i] = 'pending';
+			server?.send({ t: 'shoot', x, y });
+			return;
+		}
+
+		const board = boardOf(game.computer?.placements ?? []);
+		if (!board) return;
+		const sunk = markShot(game.targetMarks, board, i);
+		logShot('you', x, y, board[i] !== 0, sunk);
+
+		if (game.targetMarks.filter((m) => m === 'hit').length === FLEET_SIZE) {
+			finish('you', 'sunk', game.computer?.placements ?? []);
+			return;
+		}
+		game.yourTurn = false;
+		computerTimer = setTimeout(computerFire, COMPUTER_DELAY);
+	}
+
+	function computerFire() {
+		if (game.mode !== 'computer' || game.phase !== 'battle' || !ai || !myBoard) return;
+
+		const { x, y } = ai.nextShot();
+		const i = cellIndex(x, y);
+		const sunk = markShot(game.homeMarks, myBoard, i);
+		ai.record(x, y, myBoard[i] !== 0, sunk);
+		if (game.computer) game.computer.ai = ai.save();
+		logShot('opponent', x, y, myBoard[i] !== 0, sunk);
+
+		if (game.homeMarks.filter((m) => m === 'hit').length === FLEET_SIZE) {
+			finish('opponent', 'sunk', game.computer?.placements ?? []);
+			return;
+		}
+		game.yourTurn = true;
+	}
+
+	/**
+	 * @param {'you' | 'opponent'} shooter
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {boolean} hit
+	 * @param {string | null} sunk
+	 */
+	function logShot(shooter, x, y, hit, sunk) {
+		const who = shooter === 'you' ? 'You' : game.mode === 'computer' ? 'Computer' : 'Opponent';
+		const outcome = sunk ? `hit, ${sunk} sunk!` : hit ? 'hit' : 'miss';
+		log(`${who} → ${cellName(x, y)}: ${outcome}`);
+		if (sunk) (shooter === 'you' ? game.sunkByMe : game.sunkByThem).push(sunk);
+	}
+
+	// ---- Online -----------------------------------------------------------
+
+	/** @param {any} m */
+	function onMessage(m) {
+		switch (m.t) {
+			case 'welcome':
+				return welcome(m.match);
+			case 'created':
+				game.mode = 'online';
+				game.phase = 'waiting';
+				game.matchId = m.match;
+				game.private = m.private;
+				return;
+			case 'opponent':
+				if (m.match) game.matchId = m.match;
+				return opponentStatus(m.status);
+			case 'battle':
+				game.phase = 'battle';
+				game.yourTurn = m.yourTurn;
+				log(
+					m.yourTurn
+						? 'Battle stations! You fire first.'
+						: 'Battle stations! Your opponent fires first.'
+				);
+				return;
+			case 'incoming':
+				return answerShot(m.x, m.y);
+			case 'result':
+				return onResult(m);
+			case 'turn':
+				game.yourTurn = m.yourTurn;
+				if (m.yourTurn) game.awaiting = false;
+				return;
+			case 'reveal':
+				return revealBoard();
+			case 'over':
+				return finish(
+					m.winner,
+					m.reason,
+					m.opponentBoard ? placementsFromBoard(m.opponentBoard) : []
+				);
+			case 'emoji':
+				if (!$settings.opponentMuted && EMOJIS.includes(m.emoji))
+					notifier.info(`Opponent: ${m.emoji}`, 4000);
+				return;
+			case 'error':
+				return onError(m.code);
+		}
+	}
+
+	/** @param {any} match */
+	function welcome(match) {
+		if (!match) {
+			if (game.mode === 'online' && inMatch) {
+				notifier.warning('Your online match ended while you were away.', 6000);
+				backToMenu();
+			}
+			if (invite) {
+				const id = invite;
+				invite = null;
+				backToMenu();
+				game.mode = 'online';
+				game.phase = 'waiting';
+				server?.send({ t: 'join', match: id });
+			}
+			return;
+		}
+
+		if (invite) {
+			invite = null;
+			notifier.warning('Finish or give up your current match before joining another one.', 6000);
+		}
+
+		if (game.mode !== 'online' || game.matchId !== match.id) {
+			const placements = game.placements;
+			game = freshGame();
+			game.placements = placements;
+			game.mode = 'online';
+			game.matchId = match.id;
+		}
+
+		game.private = match.private;
+		game.phase = match.phase;
+		game.opponentJoined = match.phase !== 'waiting';
+		game.opponentReady = match.opponentCommitted;
+		game.opponentOnline = match.opponentOnline;
+		game.yourTurn = match.yourTurn;
+		game.committed = match.youCommitted;
+		game.orphan = match.youCommitted && !game.salts;
+
+		game.sunkByMe = [];
+		game.sunkByThem = [];
+		for (const shot of match.shots) {
+			const mine = shot.shooter === 'you';
+			(mine ? game.targetMarks : game.homeMarks)[cellIndex(shot.x, shot.y)] = shot.hit
+				? 'hit'
+				: 'miss';
+			if (shot.sunk) (mine ? game.sunkByMe : game.sunkByThem).push(shot.sunk);
+		}
+		game.awaiting = game.targetMarks.includes('pending');
+	}
+
+	/** @param {string} status */
+	function opponentStatus(status) {
+		if (status === 'joined') {
+			game.opponentJoined = true;
+			game.opponentOnline = true;
+			if (game.phase === 'waiting') game.phase = 'placing';
+			log('An opponent joined. Place your fleet, then press Ready.');
+		} else if (status === 'ready') {
+			game.opponentReady = true;
+			log('Your opponent sealed their fleet.');
+		} else if (status === 'offline') {
+			game.opponentOnline = false;
+			log('Your opponent went offline. They have 30 seconds to come back.');
+		} else if (status === 'online') {
+			game.opponentOnline = true;
+			log('Your opponent is back.');
+		}
+	}
+
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 */
+	function answerShot(x, y) {
+		const i = cellIndex(x, y);
+		if (!myBoard || !game.salts) return;
+		server?.send({ t: 'open', x, y, value: myBoard[i], salt: game.salts[i] });
+	}
+
+	/** @param {any} m */
+	function onResult(m) {
+		const i = cellIndex(m.x, m.y);
+		if (m.shooter === 'you') {
+			game.targetMarks[i] = m.hit ? 'hit' : 'miss';
+			game.awaiting = false;
+		} else {
+			game.homeMarks[i] = m.hit ? 'hit' : 'miss';
+		}
+		logShot(m.shooter, m.x, m.y, m.hit, m.sunk);
+	}
+
+	function revealBoard() {
+		if (!myBoard || !game.salts) return;
+		const salts = game.salts;
+		game.phase = 'reveal';
+		server?.send({ t: 'reveal', cells: myBoard.map((value, i) => ({ value, salt: salts[i] })) });
+	}
+
+	/** @param {string} code */
+	function onError(code) {
+		switch (code) {
+			case 'no_public_match':
+				// Nobody is waiting: open a public match and wait for someone.
+				server?.send({ t: 'create', private: false });
+				return;
+			case 'match_not_found':
+				notifier.warning(
+					'This invite link is no longer valid: the match started or was cancelled.',
+					6000
+				);
+				return backToMenu();
+			case 'own_match':
+				notifier.info('That is your own invite link: send it to a friend.', 6000);
+				return;
+			case 'replaced':
+				replaced = true;
+				server?.close();
+				return;
+			default:
+				if (DEBUG) console.warn('battleships: refused', code);
+		}
+	}
+
+	/** @param {string} emoji */
+	function sendEmoji(emoji) {
+		server?.send({ t: 'emoji', emoji });
+	}
+
+	const inviteLink = $derived(
+		game.matchId ? `${page.url.origin}/battleships?match=${game.matchId}` : ''
+	);
+
+	async function copyInvite() {
+		try {
+			await navigator.clipboard.writeText(inviteLink);
+			notifier.success('Invite link copied.', 3000);
+		} catch {
+			notifier.warning('Copy failed: select the link and copy it.', 4000);
+		}
+	}
+
+	// ---- Text -------------------------------------------------------------
+
+	/**
+	 * @param {'you' | 'opponent' | 'nobody'} winner
+	 * @param {string} reason
+	 */
+	function resultText(winner, reason) {
+		if (winner === 'nobody') return 'No winner: neither side passed the checks.';
+		const won = winner === 'you';
+		switch (reason) {
+			case 'sunk':
+				return won ? 'Victory! The enemy fleet is sunk.' : 'Defeat. Your fleet is sunk.';
+			case 'gaveup':
+				return won ? 'Victory: your opponent gave up.' : 'You gave up.';
+			case 'cheating':
+				return won
+					? 'Victory: your opponent’s answers did not match their sealed fleet.'
+					: 'Defeat: your answers did not match your sealed fleet.';
+			case 'timeout':
+				return won
+					? 'Victory: your opponent stopped answering.'
+					: 'Defeat: your browser did not answer in time.';
+			case 'forfeit':
+				return won ? 'Victory: your opponent left.' : 'Defeat: you were away too long.';
+		}
+		return won ? 'Victory!' : 'Defeat.';
+	}
+
+	const status = $derived.by(() => {
+		if (replaced) return 'Battleships is open in another tab. Reload this page to play here.';
+		if (game.orphan)
+			return 'This match was started in another browser, which holds your sealed fleet.';
+		switch (game.phase) {
+			case 'lobby':
+				return 'Choose your opponent.';
+			case 'waiting':
+				if (!game.matchId) return 'Looking for an opponent…';
+				return game.private
+					? 'Send this link to a friend. The match starts when they open it.'
+					: 'Waiting for an opponent to join. Place your fleet meanwhile.';
+			case 'placing':
+				if (game.committed) return 'Fleet sealed. Waiting for your opponent…';
+				return game.opponentReady
+					? 'Your opponent is ready. Place your fleet, then press Ready.'
+					: 'Place your fleet, then press Ready.';
+			case 'battle':
+				if (game.awaiting) return 'Firing…';
+				if (game.yourTurn) return 'Your turn: pick a cell in enemy waters.';
+				return game.mode === 'computer' ? 'The computer is aiming…' : 'Your opponent is aiming…';
+			case 'reveal':
+				return 'Both fleets are revealed and checked…';
+			case 'over':
+				return game.result ? resultText(game.result.winner, game.result.reason) : '';
+		}
+		return '';
+	});
+
+	const showTarget = $derived(['battle', 'reveal', 'over'].includes(game.phase));
+
+	/** @param {number} i */
+	const canFire = (i) =>
+		game.phase === 'battle' &&
+		game.yourTurn &&
+		!game.awaiting &&
+		!game.orphan &&
+		game.targetMarks[i] === null;
 </script>
 
 <Header
-	bind:clientWidth={canvasWidth}
 	title="Battleships"
-	subtitle="Battleships for two players, with cryptographic commitments"
+	subtitle="Play the computer or a friend. Online fleets are sealed with SHA-256 commitments."
 />
 
 <div
-	id="buttons"
-	class="flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-200 p-2"
+	class="flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-200 p-3"
+	aria-live="polite"
 >
-	{#if !connected}
-		<span class="btn btn-sm btn-primary no-animation">
-			<span class="loading loading-spinner loading-xs"></span>
-			Connecting to server…
+	<p class="mr-auto font-mono text-sm">
+		<span class="text-primary" aria-hidden="true">&gt;</span>
+		{status}
+	</p>
+
+	{#if game.mode === 'online' && inMatch && game.opponentJoined}
+		<span class="badge badge-sm {game.opponentOnline ? 'badge-success' : 'badge-warning'}">
+			{game.opponentOnline ? 'Opponent online' : 'Opponent offline'}
 		</span>
-	{:else}
-		{#if $gameState.gameState == GameState.Pending || $gameState.gameState == GameState.Over}
-			<button class="btn btn-sm btn-primary" onclick={startNewGame}>🎮 Start New Game</button>
-			<button class="btn btn-sm btn-outline" onclick={joinGame}>🚪 Join Game</button>
-		{/if}
-
-		{#if $gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-			<button class="btn btn-sm btn-outline btn-error" onclick={giveUp}>🏳️ Give Up</button>
-		{/if}
-
-		{#if $gameState.gameState == GameState.InGame}
-			<span class="px-2 text-sm">
-				<span class="text-base-content/75">Turn</span>
-				<span class="font-mono">{$gameState.turn}</span>
-			</span>
-		{/if}
-
-		<details class="dropdown dropdown-end ml-auto">
-			<summary class="btn btn-sm btn-ghost">🔍 Stats</summary>
-			<div
-				class="dropdown-content z-10 mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-4 text-sm shadow"
-			>
-				<dl class="space-y-1">
-					<div class="flex justify-between gap-6">
-						<dt>Online players</dt>
-						<dd class="font-mono">
-							{#await stats}…{:then data}{data.onlinePlayers}{:catch}…{/await}
-						</dd>
-					</div>
-					<div class="flex justify-between gap-6">
-						<dt>Pending matches</dt>
-						<dd class="font-mono">
-							{#await stats}…{:then data}{data.pendingMatches}{:catch}…{/await}
-						</dd>
-					</div>
-					<div class="flex justify-between gap-6">
-						<dt>Ongoing matches</dt>
-						<dd class="font-mono">
-							{#await stats}…{:then data}{data.ongoingMatches}{:catch}…{/await}
-						</dd>
-					</div>
-					<div class="flex justify-between gap-6">
-						<dt>Finished matches</dt>
-						<dd class="font-mono">
-							{#await stats}…{:then data}{data.finishedMatches}{:catch}…{/await}
-						</dd>
-					</div>
-					<div class="flex justify-between gap-6">
-						<dt>Total matches</dt>
-						<dd class="font-mono">
-							{#await stats}…{:then data}{data.totalMatches}{:catch}…{/await}
-						</dd>
-					</div>
-				</dl>
-			</div>
-		</details>
+	{/if}
+	{#if game.mode === 'online' && !connected && !replaced}
+		<span class="badge badge-sm badge-warning">
+			<span class="loading loading-spinner loading-xs"></span>
+			Reconnecting…
+		</span>
+	{/if}
+	{#if inMatch}
+		<button class="btn btn-sm btn-outline btn-error" onclick={giveUp}>
+			{game.phase === 'waiting' ? 'Cancel' : 'Give up'}
+		</button>
+	{/if}
+	{#if game.phase === 'over'}
+		<button class="btn btn-sm btn-primary" onclick={backToMenu}>Play again</button>
 	{/if}
 </div>
 
-<!-- The boards keep a light background in both themes: the canvases draw dark lines. -->
-<div class="mt-4 overflow-hidden rounded-box border border-base-300">
-	<section aria-label="Opponent's board">
-		<div class="flex flex-wrap items-center gap-2 bg-neutral px-3 py-2 text-neutral-content">
-			<h2 class="font-mono text-sm font-semibold">Opponent's board</h2>
+{#if game.phase === 'lobby'}
+	<div class="mt-4 grid gap-3 sm:grid-cols-3">
+		<button class="choice" onclick={playComputer}>
+			<span class="font-mono font-semibold">▶ Play the computer</span>
+			<span class="text-sm text-base-content/75">Always available, right in your browser.</span>
+		</button>
+		<button class="choice" onclick={inviteFriend} disabled={!connected}>
+			<span class="font-mono font-semibold">⧉ Invite a friend</span>
+			<span class="text-sm text-base-content/75">
+				Get a link to send. Only your friend can join.
+			</span>
+		</button>
+		<button class="choice" onclick={playOnline} disabled={!connected}>
+			<span class="font-mono font-semibold">⚡ Play online</span>
+			<span class="text-sm text-base-content/75">
+				Join someone waiting, or wait for the next player.
+				{#await stats then data}
+					{#if data}({data.onlinePlayers} online, {data.pendingMatches} waiting){/if}
+				{:catch}
+					<!-- Stats are optional. -->
+				{/await}
+			</span>
+		</button>
+	</div>
+{/if}
 
-			{#if $gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-				<span
-					class="badge badge-sm ml-auto {$gameState.opponentJoined
-						? 'badge-success'
-						: 'badge-warning'}"
-				>
-					{#if !$gameState.opponentJoined}
-						<span class="loading loading-spinner loading-xs"></span>
-						Waiting for an opponent…
-					{:else}
-						Opponent online
-					{/if}
-				</span>
+{#if game.phase === 'waiting' && game.private && game.matchId}
+	<div class="mt-4 flex flex-wrap items-center gap-2 rounded-box border border-base-300 p-3">
+		<label for="invite-link" class="sr-only">Invite link</label>
+		<input id="invite-link" class="input input-sm grow font-mono" readonly value={inviteLink} />
+		<button class="btn btn-sm btn-primary" onclick={copyInvite}>Copy link</button>
+	</div>
+{/if}
+
+<div class="mt-4 grid items-start gap-6 lg:grid-cols-2">
+	{#if showTarget}
+		<section aria-labelledby="target-title">
+			<h2 id="target-title" class="mb-2 flex items-center gap-2 font-mono text-sm font-semibold">
+				Enemy waters
+				<span class="font-normal text-base-content/75">{hitsByMe}/{FLEET_SIZE} hits</span>
+			</h2>
+			<Board
+				label="Enemy waters"
+				ships={game.phase === 'over' ? game.opponentShips : []}
+				marks={game.targetMarks}
+				active={canFire}
+				onCell={fire}
+			/>
+			{#if game.sunkByMe.length}
+				<p class="mt-2 text-sm text-base-content/75">Sunk: {game.sunkByMe.join(', ')}</p>
 			{/if}
+		</section>
+	{/if}
 
-			{#if ($gameState.gameState == GameState.InGame || $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned) && $gameState.opponentJoined}
+	<section aria-labelledby="home-title">
+		<h2 id="home-title" class="mb-2 flex items-center gap-2 font-mono text-sm font-semibold">
+			Your fleet
+			{#if showTarget}
+				<span class="font-normal text-base-content/75">{hitsOnMe}/{FLEET_SIZE} hits taken</span>
+			{/if}
+		</h2>
+		<Board
+			label="Your fleet"
+			ships={game.placements}
+			marks={game.homeMarks}
+			{selected}
+			active={() => canPlace}
+			onCell={placeAt}
+		/>
+
+		{#if canPlace}
+			<p class="mt-2 text-sm text-base-content/75">
+				Tap a ship, then the cell for its bow. Rotate turns the selected ship.
+			</p>
+			<div class="mt-2 flex flex-wrap gap-2">
+				<button class="btn btn-sm btn-outline" onclick={rotate} disabled={selected === null}>
+					↻ Rotate{selected !== null ? ` ${shipById(selected)?.name}` : ''}
+				</button>
+				<button class="btn btn-sm btn-outline" onclick={shuffle}>⚄ Shuffle</button>
 				<button
-					class="btn btn-xs btn-ghost"
-					onclick={() => settings.muteOpponent(!$settings.opponentMuted)}
+					class="btn btn-sm btn-primary ml-auto"
+					onclick={ready}
+					disabled={game.mode === 'online' && !game.opponentJoined}
 				>
-					{#if $settings.opponentMuted}🔊 Unm{:else}🤐 M{/if}ute opponent
+					Ready
 				</button>
-				<details class="dropdown dropdown-end">
-					<summary class="btn btn-xs btn-ghost">😀 Send emoji</summary>
-					<ul
-						class="menu dropdown-content menu-horizontal z-10 mt-1 w-56 rounded-box border border-base-300 bg-base-100 text-base-content shadow"
-					>
-						<li>
-							<button onclick={() => sendEmoji(0)} class="text-xl" aria-label="Send 😜">😜</button>
-						</li>
-						<li>
-							<button onclick={() => sendEmoji(1)} class="text-xl" aria-label="Send 🫡">🫡</button>
-						</li>
-						<li>
-							<button onclick={() => sendEmoji(2)} class="text-xl" aria-label="Send 😵">😵</button>
-						</li>
-						<li>
-							<button onclick={() => sendEmoji(3)} class="text-xl" aria-label="Send 🤯">🤯</button>
-						</li>
-						<li>
-							<button onclick={() => sendEmoji(4)} class="text-xl" aria-label="Send 🫣">🫣</button>
-						</li>
-						<li>
-							<button onclick={() => sendEmoji(5)} class="text-xl" aria-label="Send 🛟">🛟</button>
-						</li>
-					</ul>
-				</details>
-			{/if}
-		</div>
-		<div class="board flex justify-center"><canvas id="opponent"></canvas></div>
-	</section>
-
-	<section aria-label="My board" class="border-t border-base-300">
-		<div class="flex flex-wrap items-center gap-2 bg-neutral px-3 py-2 text-neutral-content">
-			<h2 class="font-mono text-sm font-semibold">My board</h2>
-			{#if $gameState.gameState == GameState.Positioning || $gameState.gameState == GameState.Positioned}
-				<button class="btn btn-xs btn-ghost ml-auto" onclick={resetPositions}>
-					↩️ Reset positions
-				</button>
-				<button
-					class="btn btn-xs btn-warning"
-					disabled={!($gameState.gameState == GameState.Positioned && $gameState.opponentJoined)}
-					onclick={lockPositions}
-				>
-					🔒 Lock positions
-				</button>
-			{/if}
-		</div>
-		<div class="board flex justify-center"><canvas id="mine"></canvas></div>
+			</div>
+		{/if}
 	</section>
 </div>
 
+{#if game.mode === 'online' && game.opponentJoined && inMatch}
+	<div class="mt-4 flex flex-wrap items-center gap-1">
+		<span class="mr-1 text-sm text-base-content/75">Send:</span>
+		{#each EMOJIS as emoji (emoji)}
+			<button
+				class="btn btn-ghost btn-sm text-xl"
+				onclick={() => sendEmoji(emoji)}
+				aria-label="Send {emoji}"
+			>
+				{emoji}
+			</button>
+		{/each}
+		<button
+			class="btn btn-ghost btn-sm ml-auto"
+			onclick={() => settings.muteOpponent(!$settings.opponentMuted)}
+		>
+			{$settings.opponentMuted ? 'Unmute opponent' : 'Mute opponent'}
+		</button>
+	</div>
+{/if}
+
+{#if game.log.length}
+	<section aria-labelledby="log-title" class="mt-6">
+		<h2 id="log-title" class="mb-2 font-mono text-sm font-semibold">Battle log</h2>
+		<!-- Focusable so the keyboard can scroll it. -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<ol
+			tabindex="0"
+			aria-labelledby="log-title"
+			class="max-h-48 overflow-y-auto rounded-box bg-neutral p-3 font-mono text-sm text-neutral-content"
+		>
+			{#each game.log as line, k (k)}
+				<li class:opacity-75={k > 0}>{line}</li>
+			{/each}
+		</ol>
+	</section>
+{/if}
+
+<details class="mt-6 text-sm">
+	<summary class="cursor-pointer font-mono">How online fleets stay honest</summary>
+	<div class="prose prose-sm mt-2 max-w-prose dark:prose-invert">
+		<p>
+			When you press Ready, your browser seals each of the 100 cells: it sends
+			<code>sha256(value:salt)</code>, where the value says water or which ship, and the salt is 32
+			random bytes. Your fleet stays in your browser during the battle.
+		</p>
+		<p>
+			When you are shot at, your browser shows that cell's value and salt. The server checks them
+			against the seal, then announces hit, miss or sunk. At the end, both fleets are revealed and
+			checked as a legal fleet. A mismatch loses the match.
+		</p>
+		<p>
+			Against the computer, everything runs in your browser. The computer plays from hits, misses
+			and sunk ships only: it never looks at your fleet.
+		</p>
+	</div>
+</details>
+
 <style>
-	.board {
-		background: #fbfaf8;
+	.choice {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 1rem;
+		text-align: left;
+		border: 1px solid var(--color-base-300);
+		border-radius: var(--radius-box);
+		background: var(--color-base-100);
+		cursor: pointer;
+	}
+
+	.choice:hover:not(:disabled) {
+		border-color: var(--color-primary);
+	}
+
+	.choice:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 2px;
+	}
+
+	.choice:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 </style>

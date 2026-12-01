@@ -12,10 +12,6 @@ updates:
       front:
         patterns: ['*']
         update-types: [minor, patch]
-    ignore:
-      # Fabric 6+ changes its whole API; the upgrade is planned with the Battleships milestone.
-      - dependency-name: fabric
-        versions: ['>=6.0.0']
   - package-ecosystem: gomod
     directory: /apps/api
     schedule:

@@ -426,7 +426,8 @@ func Test_PrivateMatchByInviteOnly(t *testing.T) {
 	assert.ErrorIs(t, b.send(msg{"t": "join", "match": "nope"}), ErrMatchNotFound)
 
 	require.NoError(t, b.send(msg{"t": "join", "match": id}))
-	assert.Equal(t, msg{"t": "opponent", "status": "joined"}, last(a.recv()))
+	assert.Equal(t, msg{"t": "opponent", "status": "joined", "match": id}, last(a.recv()))
+	assert.Equal(t, msg{"t": "opponent", "status": "joined", "match": id}, last(b.recv()))
 	assert.ErrorIs(t, c.send(msg{"t": "join", "match": id}), ErrMatchNotFound, "already full")
 }
 
@@ -575,4 +576,19 @@ func Test_ConcurrentMatches(t *testing.T) {
 	wg.Wait()
 	close(stop)
 	assert.Equal(t, 0, h.Stats().OnlinePlayers)
+}
+
+// The largest message a browser sends must fit the websocket read limit.
+func Test_RevealFitsInOneMessage(t *testing.T) {
+	t.Parallel()
+
+	cells := make([]msg, CellCount)
+	for i := range cells {
+		cells[i] = msg{"value": 5, "salt": randomSalt()}
+	}
+	data, err := json.Marshal(msg{"t": "reveal", "cells": cells})
+	require.NoError(t, err)
+
+	assert.Less(t, len(data), maxMessageSize)
+	t.Logf("full reveal: %d bytes", len(data))
 }

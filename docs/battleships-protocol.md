@@ -49,7 +49,7 @@ without trusting the defender.
 - Websocket at `/api/battleships/v2/ws`. The v1 endpoint `/api/battleships/ws`
   and its text commands are removed.
 - One JSON object per websocket message, with a type field `t`.
-- Messages up to 8 KiB (a full reveal is about 7 KiB).
+- Messages up to 16 KiB (a full reveal is about 8.7 KB).
 - Any invalid message gets `{"t":"error","code":"…"}` and changes nothing.
 
 ## Messages
@@ -75,7 +75,7 @@ without trusting the defender.
 | ---------- | ------------------------------------------------------------- | ------------------------------------------ |
 | `welcome`  | `match`: `null` or the match state (below)                    | answer to `hello`, restores a match after a refresh |
 | `created`  | `match`, `private`                                            | match open, waiting for an opponent        |
-| `opponent` | `status`: `joined`, `ready`, `offline`, `online`              | what the opponent did                      |
+| `opponent` | `status`: `joined`, `ready`, `offline`, `online`; `match` with `joined` | what the opponent did; `joined` gives both players the match ID |
 | `battle`   | `yourTurn`                                                    | both fleets committed, battle starts       |
 | `incoming` | `x`, `y`                                                      | you were shot at: answer with `open`       |
 | `result`   | `shooter` (`you`/`opponent`), `x`, `y`, `hit`, `sunk` (ship name or `null`) | outcome of a shot, sent to both |

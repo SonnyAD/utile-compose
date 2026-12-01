@@ -397,8 +397,9 @@ func (h *Hub) joinLocked(player string, current *Match, matchID string) error {
 	target.lastActivity = h.now()
 	h.matchOf[player] = target.id
 
-	h.sendSeatLocked(target, 0, msg{"t": "opponent", "status": "joined"})
-	h.sendSeatLocked(target, 1, msg{"t": "opponent", "status": "joined"})
+	joined := msg{"t": "opponent", "status": "joined", "match": target.id}
+	h.sendSeatLocked(target, 0, joined)
+	h.sendSeatLocked(target, 1, joined)
 
 	return nil
 }

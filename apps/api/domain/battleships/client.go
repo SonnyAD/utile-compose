@@ -23,8 +23,8 @@ const (
 	// Send pings to peer with this period. Must be less than pongWait.
 	pingPeriod = (pongWait * 9) / 10
 
-	// A full reveal is about 7 KiB.
-	maxMessageSize = 8 * 1024
+	// A full reveal is about 8.7 KB (Test_RevealFitsInOneMessage).
+	maxMessageSize = 16 * 1024
 )
 
 // Client is one websocket connection.
