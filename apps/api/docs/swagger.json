@@ -32,13 +32,13 @@
                 }
             }
         },
-        "/battleships/ws": {
+        "/battleships/v2/ws": {
             "get": {
-                "description": "Websocket to open to play battleships",
+                "description": "Websocket for a Battleships match refereed by the server, one JSON message per frame. See docs/battleships-protocol.md in the repository.",
                 "tags": [
                     "battleships"
                 ],
-                "summary": "BattleshipsWebsocket to play battleships with another player or computer",
+                "summary": "BattleshipsWebsocket to play battleships against another player",
                 "responses": {
                     "101": {
                         "description": "Switching Protocols"

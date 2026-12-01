@@ -46,9 +46,6 @@
 		"vitest": "^5.1.2"
 	},
 	"type": "module",
-	"dependencies": {
-		"fabric": "^5.4.0"
-	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
 	},

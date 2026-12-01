@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	battleships "utile.space/api/domain/entities"
+	"utile.space/api/domain/battleships"
 	"utile.space/api/utils"
 )
 
@@ -18,15 +18,12 @@ var (
 	hubOnce sync.Once
 )
 
-// Matches idle for an hour are pruned every few minutes.
-const pruneInterval = 5 * time.Minute
-
 func getHub() *battleships.Hub {
 	hubOnce.Do(func() {
 		hub = battleships.NewHub()
 		go func() {
-			for range time.Tick(pruneInterval) {
-				hub.Prune()
+			for range time.Tick(time.Second) {
+				hub.Tick()
 			}
 		}()
 	})
@@ -41,11 +38,11 @@ var upgraderBattleShips = websocket.Upgrader{
 	WriteBufferSize: 1024,
 }
 
-// @Summary		BattleshipsWebsocket to play battleships with another player or computer
-// @Description	Websocket to open to play battleships
+// @Summary		BattleshipsWebsocket to play battleships against another player
+// @Description	Websocket for a Battleships match refereed by the server, one JSON message per frame. See docs/battleships-protocol.md in the repository.
 // @Tags			battleships
 // @Success		101
-// @Router			/battleships/ws [get]
+// @Router			/battleships/v2/ws [get]
 func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 	c, err := upgraderBattleShips.Upgrade(w, r, nil)
 	if err != nil {
@@ -56,7 +53,7 @@ func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 	defer c.Close()
 
 	client := battleships.NewClient(getHub(), c)
-	client.Hub.Register(client)
+	getHub().Register(client)
 
 	var wg sync.WaitGroup
 
@@ -81,13 +78,14 @@ func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 // @Success		200	{object}	StatsResult
 // @Router			/battleships/stats [get]
 func BattleshipsStats(w http.ResponseWriter, r *http.Request) {
-	var stats StatsResult
-	hub := getHub()
-	stats.OnlinePlayersCount = hub.CountOnlinePlayers()
-	stats.PendingMatchesCount = hub.CountPendingMatches()
-	stats.OngoingMatchesCount = hub.CountOngoingMatches()
-	stats.FinishedMatchesCount = hub.CountFinishedMatches()
-	stats.TotalMatchesCount = hub.CountTotalMatches()
+	s := getHub().Stats()
+	stats := StatsResult{
+		OnlinePlayersCount:   s.OnlinePlayers,
+		PendingMatchesCount:  s.PendingMatches,
+		OngoingMatchesCount:  s.OngoingMatches,
+		FinishedMatchesCount: s.FinishedMatches,
+		TotalMatchesCount:    s.TotalMatches,
+	}
 
 	utils.Output(w, r.Header["Accept"], stats, strconv.Itoa(stats.OnlinePlayersCount))
 }

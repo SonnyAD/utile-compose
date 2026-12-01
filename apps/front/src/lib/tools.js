@@ -57,7 +57,7 @@ export const tools = [
 		path: '/battleships',
 		label: '/battleships',
 		name: 'Battleships',
-		description: 'Battleships for two players, with cryptographic commitments',
+		description: 'Battleships against the computer or a friend, with sealed fleets',
 		icon: faShip
 	},
 	{
