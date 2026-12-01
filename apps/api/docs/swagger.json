@@ -32,6 +32,20 @@
                 }
             }
         },
+        "/battleships/ws": {
+            "get": {
+                "description": "Websocket to open to play battleships",
+                "tags": [
+                    "battleships"
+                ],
+                "summary": "BattleshipsWebsocket to play battleships with another player or computer",
+                "responses": {
+                    "101": {
+                        "description": "Switching Protocols"
+                    }
+                }
+            }
+        },
         "/dns/aaaa/{domain}": {
             "get": {
                 "description": "Resolves AAAA records (IPv6) of a given domain name",

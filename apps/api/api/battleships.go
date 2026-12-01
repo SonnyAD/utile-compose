@@ -1,12 +1,12 @@
 package api
 
 import (
-	"context"
 	"encoding/xml"
 	"fmt"
 	"net/http"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 	battleships "utile.space/api/domain/entities"
@@ -14,14 +14,22 @@ import (
 )
 
 var (
-	hub *battleships.Hub
+	hub     *battleships.Hub
+	hubOnce sync.Once
 )
 
-func getHub(ctx context.Context) *battleships.Hub {
-	if hub == nil {
+// Matches idle for an hour are pruned every few minutes.
+const pruneInterval = 5 * time.Minute
+
+func getHub() *battleships.Hub {
+	hubOnce.Do(func() {
 		hub = battleships.NewHub()
-		go hub.Run(ctx)
-	}
+		go func() {
+			for range time.Tick(pruneInterval) {
+				hub.Prune()
+			}
+		}()
+	})
 	return hub
 }
 
@@ -37,7 +45,7 @@ var upgraderBattleShips = websocket.Upgrader{
 // @Description	Websocket to open to play battleships
 // @Tags			battleships
 // @Success		101
-// @Router			/math/ws [get]
+// @Router			/battleships/ws [get]
 func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 	c, err := upgraderBattleShips.Upgrade(w, r, nil)
 	if err != nil {
@@ -47,9 +55,8 @@ func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 	}
 	defer c.Close()
 
-	hub := getHub(context.Background())
-	client := battleships.NewClient(hub, c)
-	client.Hub.Register <- client
+	client := battleships.NewClient(getHub(), c)
+	client.Hub.Register(client)
 
 	var wg sync.WaitGroup
 
@@ -75,7 +82,7 @@ func BattleshipsWebsocket(w http.ResponseWriter, r *http.Request) {
 // @Router			/battleships/stats [get]
 func BattleshipsStats(w http.ResponseWriter, r *http.Request) {
 	var stats StatsResult
-	hub := getHub(context.Background())
+	hub := getHub()
 	stats.OnlinePlayersCount = hub.CountOnlinePlayers()
 	stats.PendingMatchesCount = hub.CountPendingMatches()
 	stats.OngoingMatchesCount = hub.CountOngoingMatches()

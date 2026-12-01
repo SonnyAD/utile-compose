@@ -89,6 +89,15 @@ paths:
       summary: BattleshipsStats to get stats on the multiplayer state of the game
       tags:
       - battleships
+  /battleships/ws:
+    get:
+      description: Websocket to open to play battleships
+      responses:
+        "101":
+          description: Switching Protocols
+      summary: BattleshipsWebsocket to play battleships with another player or computer
+      tags:
+      - battleships
   /d{dice}:
     get:
       description: Endpoint to roll a dice of the given number of faces

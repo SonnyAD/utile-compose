@@ -27,8 +27,6 @@ var (
 	space   = []byte{' '}
 )
 
-var lastClientId = 0
-
 // Client is a middleman between the websocket connection and the hub.
 type Client struct {
 	Hub *Hub
@@ -36,26 +34,19 @@ type Client struct {
 	// The websocket connection.
 	conn *websocket.Conn
 
-	// Buffered channel of outbound messages.
+	// Buffered channel of outbound messages. Only the hub sends to it or closes it.
 	Send chan []byte
 
-	id int
-
+	// Set by the hub on signin, read under the hub's lock.
 	PlayerID string
 }
 
 func NewClient(hub *Hub, conn *websocket.Conn) *Client {
-	lastClientId = lastClientId + 1
 	return &Client{
 		Hub:  hub,
 		conn: conn,
 		Send: make(chan []byte, 256),
-		id:   lastClientId,
 	}
-}
-
-func (c *Client) SetPlayerID(playerID string) {
-	c.PlayerID = playerID
 }
 
 // ReadPump pumps messages from the websocket connection to the hub.
@@ -65,7 +56,7 @@ func (c *Client) SetPlayerID(playerID string) {
 // reads from this goroutine.
 func (c *Client) ReadPump() {
 	defer func() {
-		c.Hub.unregister <- c
+		c.Hub.Unregister(c)
 		c.conn.Close()
 	}()
 
